@@ -8,11 +8,11 @@ Everything needed to run, extend, and debug this monitor. Written for one operat
 - **Incidents:** https://github.com/STRK-ND/skora-uptime/issues
 - **Config:** [`.upptimerc.yml`](../.upptimerc.yml) — the only file you edit
 
-> **Deployed 2026-12-08.** 14 sites monitored, 2 open TLS incidents (Adya Group
-> renewal due 2026-12-10, Ashutosh Jha incomplete chain), 1 self-signed subdomain
-> (Dental Cure). The account-level Pages domain `rajatskorasoft.me` was removed
-> because it had no DNS records and redirected every Pages site into a 404. See
-> §10 to move the status page onto `status.skorainfotech.co.uk` later.
+> **Deployed 2026-12-08.** 14 sites monitored. Open server-side TLS work: Adya Group
+> renewal due 2026-12-10, Ashutosh Jha incomplete chain, Dental Cure broken HTTPS
+> (monitored over HTTP until fixed). A stale account-level custom Pages domain was
+> removed because it had no DNS records and redirected every Pages site into a 404;
+> see §10 to move the status page onto `status.skorainfotech.co.uk` later.
 
 ---
 
@@ -533,9 +533,9 @@ Delete it the same way (`npm run remove alert-test`) so it never reaches the sta
 
 ## 10. Custom domain for the status page
 
-The account-level Pages domain (`rajatskorasoft.me`) was removed on 2026-12-08, so
-this project page can now take its own domain. Order matters — do DNS first, or the
-`github.io` URL will redirect into a domain that is not live yet.
+A stale account-level custom Pages domain was removed on 2026-12-08, so this project
+page can now take its own domain. Order matters — do DNS first, or the `github.io`
+URL will redirect into a domain that is not live yet.
 
 1. **DNS first** (Hostinger → Domains → `skorainfotech.co.uk` → DNS / Nameservers):
 
