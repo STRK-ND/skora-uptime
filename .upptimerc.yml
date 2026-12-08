@@ -101,13 +101,16 @@ sites:
     url: https://wellnessphysiotherapy.in
     slug: wellness-physio
 
-  # ⚠ HTTPS on this subdomain serves a self-signed "blocked" certificate
-  # (issuer CN=blocked, 10-year validity) — browsers show a security warning.
-  # This is a real defect: issue a Let's Encrypt certificate for the subdomain
-  # (certbot --nginx -d dentalcureclinic.skorainfotech.co.uk) or point the
-  # monitor at http:// to track availability only.
+  # ⚠ HTTPS on this subdomain is broken at the origin: the TLS handshake
+  # presents a self-signed CN=blocked certificate, then the server aborts the
+  # request (curl: "empty reply"/"closed abruptly", Node: ECONNRESET). Browsers
+  # show a security interstitial and cannot load the site at all over HTTPS.
+  # HTTP serves the real clinic site with 200, so that is what is monitored —
+  # availability is honest, and the defect is recorded here.
+  # FIX ON THE SERVER: certbot --nginx -d dentalcureclinic.skorainfotech.co.uk
+  # then change this url back to https://.
   - name: Dental Cure Clinic
-    url: https://dentalcureclinic.skorainfotech.co.uk
+    url: http://dentalcureclinic.skorainfotech.co.uk
     slug: dental-cure
 
   - name: Noida Orthopedic Clinic

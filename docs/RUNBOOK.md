@@ -278,9 +278,15 @@ when the certificate is invalid, expired, or untrusted.
 | Site | Finding | Action |
 | --- | --- | --- |
 | Adya Group | Certificate expires **2026-12-10** — renewal overdue | `certbot renew --dry-run` on the host, then `systemctl restart nginx` |
-| Ashutosh Jha Ortho | Leaf cert sent without the Let's Encrypt `YR1` intermediate (valid to 2027-02-18) | Serve `fullchain.pem`, not `cert.pem`, in nginx/Apache |
-| Dental Cure Clinic | Self-signed `CN=blocked` certificate, 10-year validity | Issue a real cert for the subdomain, or monitor over `http://` |
+| Ashutosh Jha Ortho | Leaf cert sent without the Let's Encrypt `YR1` intermediate (valid to 2027-02-18). Monitor has `__dangerous__disable_verify_peer`, so availability is tracked; `npm run check` still flags it | Serve `fullchain.pem`, not `cert.pem`, in nginx/Apache, then delete that flag |
+| Dental Cure Clinic | HTTPS is broken at the origin: handshake presents a self-signed `CN=blocked` cert, then the server aborts every request. Monitor is pointed at `http://` so the live clinic site reports honestly | `certbot --nginx -d dentalcureclinic.skorainfotech.co.uk`, then switch the config back to `https://` |
 | Krishi Rasha | 27 days left | Watch it; should renew automatically at 30 days |
+
+> Why the monitor is lenient on two sites: the status page answers "can a patient open
+> this website?" — not "does this server satisfy strict TLS validation?". Where the
+> content is reachable but the chain is broken, availability wins and the defect is
+> tracked here and in `npm run check`. Remove both workarounds once the servers are
+> fixed, so the monitor validates TLS again.
 
 ### Fix: incomplete chain (nginx)
 
