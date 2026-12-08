@@ -385,22 +385,65 @@ does not open an incident. The issue closes itself when the window ends.
 
 ## 9. Notifications
 
-Notifications are configured with repository **secrets** (not variables). Pick one:
+Notifications are configured with repository **secrets** (not variables). Telegram is
+wired up here; the other channels below are drop-in alternatives.
 
-### Telegram (fastest for a solo founder)
+### Telegram (current setup)
 
-1. Message [@BotFather](https://t.me/BotFather) → `/newbot` → copy the bot token.
-2. Message your new bot once, then open
-   `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `chat.id`.
-3. Add the secrets:
+Alerts fire from the Uptime CI run: a site confirmed down opens an issue **and** pings
+the chat; recovery closes the issue and pings again.
+
+**Step 1 — create the bot (once).** Message [@BotFather](https://t.me/BotFather) →
+`/newbot` → pick a name and a `bot` username → copy the token it prints
+(`123456789:AA...`). Treat it like a password.
+
+**Step 2 — open the chat.** Tap the bot link BotFather gave you, press **Start**, and
+send it any message. A bot cannot message you first — this step is required.
+
+**Step 3 — find the chat ID.** From the repo root:
 
 ```powershell
-gh secret set NOTIFICATION_TELEGRAM           --body "true"                       --repo STRK-ND/skora-uptime
-gh secret set NOTIFICATION_TELEGRAM_BOT_KEY   --body "<bot token>"                --repo STRK-ND/skora-uptime
-gh secret set NOTIFICATION_TELEGRAM_CHAT_ID   --body "<chat id>"                  --repo STRK-ND/skora-uptime
+$env:TELEGRAM_BOT_TOKEN="123456789:AA..."   # paste the BotFather token
+npm run notify:find
 ```
 
-4. Allowlist them in `.upptimerc.yml` and push:
+It prints every chat that has messaged the bot:
+
+```
+chats that have messaged this bot:
+  123456789        Rajat (private)
+
+set $env:TELEGRAM_CHAT_ID="123456789"
+```
+
+Group chats show a negative ID (`-100...`). Copy it.
+
+**Step 4 — send a real test alert.**
+
+```powershell
+$env:TELEGRAM_CHAT_ID="123456789"
+npm run notify:test
+```
+
+A message lands in Telegram. The script also checks `.upptimerc.yml` and prints which
+of the three secret names are allowlisted. Exit codes: `1` bad token, `2` bad chat ID,
+`3` send failed.
+
+**Step 5 — store the same values in GitHub.** Secrets can never be read back, so set
+them from the environment variables you just used — the token never touches the repo
+or chat history:
+
+```powershell
+gh secret set NOTIFICATION_TELEGRAM         --body "true"                        --repo STRK-ND/skora-uptime
+gh secret set NOTIFICATION_TELEGRAM_BOT_KEY --body "$env:TELEGRAM_BOT_TOKEN"     --repo STRK-ND/skora-uptime
+gh secret set NOTIFICATION_TELEGRAM_CHAT_ID --body "$env:TELEGRAM_CHAT_ID"       --repo STRK-ND/skora-uptime
+gh secret list --repo STRK-ND/skora-uptime
+```
+
+Clear the variables when done: `Remove-Item Env:TELEGRAM_BOT_TOKEN, Env:TELEGRAM_CHAT_ID`.
+
+**Step 6 — allowlist and push.** The generator only passes secrets named in
+`.upptimerc.yml`; anything unlisted silently does not reach the workflow.
 
 ```yaml
 secrets:
@@ -408,6 +451,34 @@ secrets:
   - NOTIFICATION_TELEGRAM_BOT_KEY
   - NOTIFICATION_TELEGRAM_CHAT_ID
 ```
+
+Then `git add .upptimerc.yml && git commit -m "enable telegram alerts" && git push`.
+Setup CI regenerates the workflows with those names injected.
+
+**Step 7 — verify end to end.** Trigger a check without waiting for the cron:
+
+```powershell
+gh workflow run "Uptime CI" --repo STRK-ND/skora-uptime
+gh run watch --repo STRK-ND/skora-uptime
+```
+
+Open the run → **Uptime CI** step should show `SECRETS_CONTEXT` containing the three
+names. If a site is genuinely down you get a Telegram message in the same run.
+
+### Turning alerts off
+
+Remove the three names from `secrets:` and push, then delete the repository secrets.
+Back to the least-privilege default with no notification traffic.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `Unauthorized` from `getMe` | Token wrong, truncated, or revoked in BotFather | Re-copy the full token, colon included |
+| `chat not found` | Nobody pressed Start, or the chat ID is wrong | Repeat steps 2–3 |
+| `403 bot was blocked` | You blocked the bot | Unblock in Telegram → send `/start` |
+| Script passes, no message on an incident | Names missing from `secrets:` allowlist | Push the allowlist, let Setup CI regenerate |
+| Message arrives but no issue opens | `skipDeleteIssues`/assignee unrelated | Check the issue list — Upptime opens issues, Telegram mirrors them |
 
 ### Slack
 
@@ -435,18 +506,22 @@ gh secret set NOTIFICATION_EMAIL_SMTP_USERNAME   --body "monitor@skorainfotech.c
 gh secret set NOTIFICATION_EMAIL_SMTP_PASSWORD   --body "<app password>"        --repo STRK-ND/skora-uptime
 ```
 
-Add every name you actually set to the `secrets:` allowlist, then push. With
-`secrets: []` (the current value) **no** notification secrets reach the workflow —
-that is the least-privilege default.
+Add every name you actually set to the `secrets:` allowlist, then push. Anything not
+listed never reaches the workflow — that is the least-privilege default.
 
-### Test an alert without taking a site down
+### Prove alerting works without taking a real site down
 
-Change one site's `url` to a guaranteed-bad host in a branch, push, watch the
-issue and notification, then revert. Or trigger a check immediately:
+Telegram has a direct path (`npm run notify:test`, step 4 above). For the whole
+pipeline — issue → notification → recovery — point one throwaway entry at a host that
+cannot resolve, push it to a branch, watch both arrive, then delete the entry.
 
-```powershell
-gh workflow run "Uptime CI" --repo STRK-ND/skora-uptime
+```yaml
+  - name: Alert Test
+    url: https://this-host-does-not-exist.invalid
+    slug: alert-test
 ```
+
+Delete it the same way (`npm run remove alert-test`) so it never reaches the status page.
 
 ---
 
@@ -579,6 +654,8 @@ npm run remove -- slug                  # remove a site
 npm run validate                        # offline config check (safe in CI)
 npm run check                           # live HTTP + TLS check for all sites
 npm run verify                          # validate + check
+npm run notify:find                     # Telegram chats that messaged the bot
+npm run notify:test                     # send a real Telegram test alert
 
 gh workflow run "Setup CI"    --repo STRK-ND/skora-uptime
 gh workflow run "Uptime CI"   --repo STRK-ND/skora-uptime

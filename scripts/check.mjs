@@ -4,12 +4,15 @@
  * using the same User-Agent as Upptime ("upptime.js.org") so the result matches
  * what GitHub Actions will see.
  *
- *   node scripts/check.mjs
+ *   node scripts/check.mjs            # TLS problems become warnings
+ *   node scripts/check.mjs --strict   # TLS problems fail the run
  *
  * Reports HTTP status, redirects, response time, and TLS certificate expiry.
  * Writes reports/preflight.json and exits non-zero if any site is down.
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import http from "node:http";
+import https from "node:https";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import tls from "node:tls";
@@ -22,7 +25,10 @@ const USER_AGENT = "upptime.js.org";
 const REQUEST_TIMEOUT_MS = 20_000;
 const CONCURRENCY = 4;
 const SLOW_MS = 3_000;
+const BODY_LIMIT = 512 * 1024;
+const STRICT = process.argv.includes("--strict");
 const HOP_STATUSES = new Set([301, 302, 303, 307, 308]);
+const TLS_ERROR_PATTERN = /CERT|SELF_SIGNED|UNABLE_TO_VERIFY|UNABLE_TO_GET_ISSUER/;
 
 const color = (code, text) =>
   process.stdout.isTTY && !process.env.NO_COLOR
@@ -49,13 +55,74 @@ async function loadSites() {
   return config;
 }
 
+function requestOnce(urlString, { method, rejectUnauthorized }) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const url = new URL(urlString);
+    const transport = url.protocol === "https:" ? https : http;
+    const request = transport.request(
+      url,
+      {
+        method,
+        rejectUnauthorized,
+        servername: url.hostname,
+        timeout: REQUEST_TIMEOUT_MS,
+        headers: { "user-agent": USER_AGENT, accept: "*/*" },
+      },
+      (response) => {
+        const chunks = [];
+        let size = 0;
+        response.on("data", (chunk) => {
+          if (size >= BODY_LIMIT) return;
+          chunks.push(chunk);
+          size += chunk.length;
+        });
+        response.on("end", () =>
+          resolvePromise({
+            status: response.statusCode ?? 0,
+            headers: response.headers,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+        response.on("error", rejectPromise);
+      },
+    );
+    request.on("timeout", () => request.destroy(new Error("ETIMEDOUT")));
+    request.on("error", rejectPromise);
+    request.end();
+  });
+}
+
+/** Follow redirects the same way Upptime's curl does (max 3 by default). */
+async function follow(site, method, rejectUnauthorized) {
+  const maxRedirects = Number.isInteger(site.maxRedirects) ? site.maxRedirects : 3;
+  const hops = [];
+  let current = site.url;
+  for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    const response = await requestOnce(current, { method, rejectUnauthorized });
+    hops.push({ url: current, status: response.status });
+    if (HOP_STATUSES.has(response.status)) {
+      const location = response.headers.location;
+      if (!location) {
+        return { code: response.status, finalUrl: current, body: response.body, hops };
+      }
+      current = new URL(location, current).toString();
+      continue;
+    }
+    return { code: response.status, finalUrl: current, body: response.body, hops };
+  }
+  throw new Error("redirect limit exceeded");
+}
+
 const splitUrl = (value) => {
   const url = new URL(value);
-  return { hostname: url.hostname, port: url.port || (url.protocol === "https:" ? "443" : "80") };
+  return {
+    hostname: url.hostname,
+    port: url.port || (url.protocol === "https:" ? "443" : "80"),
+  };
 };
 
-async function tlsInfo(urlString) {
-  if (!urlString.startsWith("https:")) return { skipped: true };
+function tlsInfo(urlString) {
+  if (!urlString.startsWith("https:")) return Promise.resolve({ skipped: true });
   const { hostname, port } = splitUrl(urlString);
   return new Promise((resolvePromise) => {
     let settled = false;
@@ -124,6 +191,11 @@ function bodyVerdict(site, body) {
   return "up";
 }
 
+const describeError = (error) => {
+  if (error?.message === "ETIMEDOUT") return `timed out after ${REQUEST_TIMEOUT_MS / 1000}s`;
+  return error?.code ?? error?.message ?? String(error);
+};
+
 async function checkSite(site) {
   const started = performance.now();
   const result = {
@@ -137,6 +209,7 @@ async function checkSite(site) {
     hops: [],
     tls: null,
     error: null,
+    warn: null,
     checkedAt: new Date().toISOString(),
   };
 
@@ -150,66 +223,68 @@ async function checkSite(site) {
     return result;
   }
 
-  const maxRedirects = Number.isInteger(site.maxRedirects) ? site.maxRedirects : 3;
-  const expected = site.expectedStatusCodes ?? null;
+  const allowInsecure = Boolean(
+    site.__dangerous__disable_verify_peer || site.__dangerous__insecure,
+  );
   const tlsPromise = tlsInfo(site.url);
-  let current = site.url;
+  const expected = site.expectedStatusCodes ?? null;
+  let attempt = null;
 
   try {
-    for (let hop = 0; hop <= maxRedirects; hop += 1) {
-      const response = await fetch(current, {
-        method,
-        redirect: "manual",
-        headers: { "user-agent": USER_AGENT, accept: "*/*" },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      result.hops.push({ url: current, status: response.status });
-
-      if (HOP_STATUSES.has(response.status)) {
-        const location = response.headers.get("location");
-        if (!location) break;
-        current = new URL(location, current).toString();
-        continue;
+    attempt = await follow(site, method, !allowInsecure);
+  } catch (error) {
+    const code = describeError(error);
+    if (!allowInsecure && TLS_ERROR_PATTERN.test(String(code))) {
+      // The site answered, but its certificate chain failed validation.
+      // Re-check without verification so we can still judge availability.
+      try {
+        attempt = await follow(site, method, false);
+        attempt.tlsBlocked = true;
+      } catch (retryError) {
+        result.error = describeError(retryError);
       }
+    } else {
+      result.error = code;
+    }
+  }
 
-      result.code = response.status;
-      result.finalUrl = current;
-      const allowed = expected
-        ? expected.includes(response.status)
-        : response.status >= 200 && response.status < 400;
-      if (!allowed) {
-        result.error = `unexpected HTTP ${response.status}`;
-        break;
-      }
-
-      const body = method === "HEAD" ? "" : (await response.text()).slice(0, 512 * 1024);
+  if (attempt) {
+    result.code = attempt.code;
+    result.finalUrl = attempt.finalUrl;
+    result.hops = attempt.hops;
+    const allowed = expected
+      ? expected.includes(attempt.code)
+      : attempt.code >= 200 && attempt.code < 400;
+    if (!allowed) {
+      result.error = `unexpected HTTP ${attempt.code}`;
+    } else {
+      const body = method === "HEAD" ? "" : attempt.body;
       const verdict = bodyVerdict(site, body);
       if (verdict === "invalid-regex") {
         result.error = "invalid body regex in .upptimerc.yml";
       } else if (verdict === "down") {
-        result.status = "down";
         result.error = "response body matched a down rule";
-      } else if (verdict === "degraded") {
-        result.status = "degraded";
       } else {
-        result.status = response.status >= 400 ? "degraded" : "up";
+        result.status = verdict === "degraded" ? "degraded" : "up";
+        if (attempt.tlsBlocked) {
+          result.status = "warn";
+          result.warn = "TLS chain not trusted — strict clients fail (browsers may still work)";
+        }
       }
-      break;
     }
-    if (result.code === null && !result.error) result.error = "redirect limit exceeded";
-  } catch (error) {
-    if (error?.name === "TimeoutError") result.error = `timed out after ${REQUEST_TIMEOUT_MS / 1000}s`;
-    else if (error?.cause?.code) result.error = error.cause.code;
-    else result.error = error?.message ?? String(error);
   }
 
   result.time = Math.round(performance.now() - started);
   result.tls = await tlsPromise;
+
   if (result.status === "up" && result.time > SLOW_MS) result.status = "degraded";
-  if (result.status !== "down" && result.tls?.error) {
-    result.warn = `TLS: ${result.tls.error}`;
-  } else if (result.status !== "down" && result.tls?.authorized === false) {
-    result.warn = `TLS: ${result.tls.authorizationError ?? "certificate is not trusted"}`;
+  if (!result.error) {
+    if (result.tls?.error) result.warn = `TLS: ${result.tls.error}`;
+    else if (result.tls?.authorized === false) {
+      result.warn = allowInsecure
+        ? "TLS chain not trusted (verification skipped in monitor config)"
+        : "TLS chain not trusted";
+    }
   }
   return result;
 }
@@ -232,7 +307,8 @@ async function mapLimit(items, limit, fn) {
 const statusLabel = (result) => {
   if (result.status === "down") return red("down");
   if (result.status === "degraded") return yellow("slow");
-  return green("up  ");
+  if (result.status === "warn") return yellow("tls! ");
+  return green("up   ");
 };
 
 function printReport(results, config) {
@@ -273,14 +349,9 @@ function printReport(results, config) {
   console.log(dim("-".repeat(stripAnsi(header).length)));
 
   for (const row of rows) {
+    const days = row.tls === "—" ? null : Number.parseInt(row.tls, 10);
     const tlsCell =
-      row.tls === "—"
-        ? row.tls
-        : Number.parseInt(row.tls, 10) < 14
-          ? red(row.tls)
-          : Number.parseInt(row.tls, 10) < 30
-            ? yellow(row.tls)
-            : green(row.tls);
+      days === null ? row.tls : days < 14 ? red(row.tls) : days < 30 ? yellow(row.tls) : green(row.tls);
     const timeCell =
       row.time === "—"
         ? row.time
@@ -302,6 +373,7 @@ function printReport(results, config) {
 
   const up = results.filter((r) => r.status === "up").length;
   const slow = results.filter((r) => r.status === "degraded").length;
+  const warn = results.filter((r) => r.status === "warn").length;
   const down = results.filter((r) => r.status === "down").length;
   const timed = results.filter((r) => r.time).map((r) => r.time);
   const average = timed.length
@@ -310,14 +382,15 @@ function printReport(results, config) {
   const tlsSoon = results.filter((r) => r.tls?.daysLeft !== undefined && r.tls.daysLeft < 14);
 
   console.log(
-    `\n${bold(config.owner + "/" + config.repo)}  ${dim(`· ${results.length} sites · avg ${average}ms · ${new Date().toISOString()}`)}`,
+    `\n${bold(`${config.owner}/${config.repo}`)}  ${dim(`· ${results.length} sites · avg ${average}ms · ${new Date().toISOString()}`)}`,
   );
   console.log(
     [
-      `${green(`${up} up`)}`,
-      slow ? `${yellow(`${slow} slow`)}` : null,
-      down ? `${red(`${down} down`)}` : null,
-      tlsSoon.length ? `${red(`${tlsSoon.length} cert expiring`)}` : null,
+      green(`${up} up`),
+      slow ? yellow(`${slow} slow`) : null,
+      warn ? yellow(`${warn} tls`) : null,
+      down ? red(`${down} down`) : null,
+      tlsSoon.length ? red(`${tlsSoon.length} cert expiring`) : null,
     ]
       .filter(Boolean)
       .join(dim(" · ")),
@@ -327,19 +400,20 @@ function printReport(results, config) {
       console.log(`${yellow("!")} ${result.name}: certificate expires in ${result.tls.daysLeft} days`),
     );
   }
-  down &&
-    results
-      .filter((result) => result.status === "down")
-      .forEach((result) => console.log(`${red("✗")} ${result.name}: ${result.error}`));
+  results
+    .filter((result) => result.status === "down")
+    .forEach((result) => console.log(`${red("✗")} ${result.name}: ${result.error}`));
+
+  return { up, slow, warn, down };
 }
 
 async function main() {
   const config = await loadSites();
   console.log(
-    `${bold("Skora Infotech — preflight")}  ${dim(`checking ${config.sites.length} endpoints as "${USER_AGENT}"`)}\n`,
+    `${bold("Skora Infotech — preflight")}  ${dim(`checking ${config.sites.length} endpoints as "${USER_AGENT}"${STRICT ? " (strict TLS)" : ""}`)}\n`,
   );
   const results = await mapLimit(config.sites, CONCURRENCY, checkSite);
-  printReport(results, config);
+  const counts = printReport(results, config);
 
   await mkdir(REPORT_DIR, { recursive: true });
   await writeFile(
@@ -349,7 +423,7 @@ async function main() {
   );
   console.log(dim(`\nReport written to reports/preflight.json`));
 
-  if (results.some((result) => result.status === "down")) process.exitCode = 1;
+  if (counts.down > 0 || (STRICT && counts.warn > 0)) process.exitCode = 1;
 }
 
 main().catch((error) => {

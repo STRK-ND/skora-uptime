@@ -27,7 +27,10 @@ skipDeleteIssues: true
 # Strict least-privilege allowlist. Add notification secret names here when
 # you enable alerts (see docs/RUNBOOK.md → Notifications). GH_PAT is passed
 # separately by the generated workflows and must not be listed.
-secrets: []
+secrets:
+  - NOTIFICATION_TELEGRAM
+  - NOTIFICATION_TELEGRAM_BOT_KEY
+  - NOTIFICATION_TELEGRAM_CHAT_ID
 
 # ----------------------------------------------------------------------------
 #  MONITORED WEBSITES
@@ -48,15 +51,19 @@ sites:
     url: https://adyagroup.co.in
     slug: adya-group
 
-  # ⚠ Server sends the leaf certificate without the Let's Encrypt "YR1"
-  # intermediate. Browsers repair this via AIA; Node, curl, and GitHub Actions
-  # do not, so the check fails TLS verification. Fix the web server to serve
-  # fullchain.pem. If that host cannot be fixed quickly, uncomment the line
-  # below to monitor availability while ignoring the broken chain.
+  # The site itself is live — HTTP works and browsers open it. What fails is
+  # TLS chain validation: the server sends only the leaf cert, not the
+  # Let's Encrypt "YR1" intermediate, so curl/Node/GitHub Actions reject it
+  # while browsers silently fetch the missing intermediate (AIA).
+  #
+  # Availability is what the status page tracks, so verification is skipped
+  # here. TODO: remove this line once the host serves fullchain.pem — then the
+  # monitor validates TLS again. `npm run check` still reports "tls!" for this
+  # site, so the underlying defect stays visible until it is fixed.
   - name: Ashutosh Jha Ortho
     url: https://ashutoshjhaortho.com
     slug: ashutosh-jha-ortho
-    # __dangerous__disable_verify_peer: true
+    __dangerous__disable_verify_peer: true
 
   - name: Swasti Bone & Women Clinic
     url: https://www.swastiboneandwomenclinic.com

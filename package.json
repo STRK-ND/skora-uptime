@@ -13,6 +13,8 @@
     "remove": "node scripts/sites.mjs remove",
     "validate": "node scripts/sites.mjs validate",
     "check": "node scripts/check.mjs",
+    "notify:test": "node scripts/notify-test.mjs",
+    "notify:find": "node scripts/notify-test.mjs --discover",
     "verify": "npm run validate && npm run check"
   },
   "devDependencies": {
