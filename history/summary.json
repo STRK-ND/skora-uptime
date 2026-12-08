@@ -41,19 +41,17 @@
     "icon": "https://icons.duckduckgo.com/ip3/ashutoshjhaortho.com.ico",
     "slug": "ashutosh-jha-ortho",
     "status": "up",
-    "uptime": "11.46%",
-    "uptimeDay": "11.46%",
-    "uptimeWeek": "11.46%",
-    "uptimeMonth": "11.46%",
-    "uptimeYear": "11.46%",
-    "time": 1351,
-    "timeDay": 1351,
-    "timeWeek": 1351,
-    "timeMonth": 1351,
-    "timeYear": 1351,
-    "dailyMinutesDown": {
-      "2026-12-08": 17
-    }
+    "uptime": "100.00%",
+    "uptimeDay": "100.00%",
+    "uptimeWeek": "100.00%",
+    "uptimeMonth": "100.00%",
+    "uptimeYear": "100.00%",
+    "time": 1473,
+    "timeDay": 1473,
+    "timeWeek": 1473,
+    "timeMonth": 1473,
+    "timeYear": 1473,
+    "dailyMinutesDown": {}
   },
   {
     "name": "Swasti Bone & Women Clinic",
@@ -223,19 +221,17 @@
     "icon": "https://icons.duckduckgo.com/ip3/dentalcureclinic.skorainfotech.co.uk.ico",
     "slug": "dental-cure",
     "status": "up",
-    "uptime": "3.07%",
-    "uptimeDay": "3.07%",
-    "uptimeWeek": "3.07%",
-    "uptimeMonth": "3.07%",
-    "uptimeYear": "3.07%",
-    "time": 661,
-    "timeDay": 661,
-    "timeWeek": 661,
-    "timeMonth": 661,
-    "timeYear": 661,
-    "dailyMinutesDown": {
-      "2026-12-08": 18
-    }
+    "uptime": "100.00%",
+    "uptimeDay": "100.00%",
+    "uptimeWeek": "100.00%",
+    "uptimeMonth": "100.00%",
+    "uptimeYear": "100.00%",
+    "time": 585,
+    "timeDay": 585,
+    "timeWeek": 585,
+    "timeMonth": 585,
+    "timeYear": 585,
+    "dailyMinutesDown": {}
   },
   {
     "name": "Noida Orthopedic Clinic",
