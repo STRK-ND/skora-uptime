@@ -8,6 +8,12 @@ Everything needed to run, extend, and debug this monitor. Written for one operat
 - **Incidents:** https://github.com/STRK-ND/skora-uptime/issues
 - **Config:** [`.upptimerc.yml`](../.upptimerc.yml) — the only file you edit
 
+> **Deployed 2026-12-08.** 14 sites monitored, 2 open TLS incidents (Adya Group
+> renewal due 2026-12-10, Ashutosh Jha incomplete chain), 1 self-signed subdomain
+> (Dental Cure). The account-level Pages domain `rajatskorasoft.me` was removed
+> because it had no DNS records and redirected every Pages site into a 404. See
+> §10 to move the status page onto `status.skorainfotech.co.uk` later.
+
 ---
 
 ## 1. How it works
@@ -51,7 +57,8 @@ anything faster than 5 minutes, and runs can be delayed a few minutes at peak ti
 
 ## 2. One-time setup checklist
 
-Repo files are already in place. Do these once, in order.
+**Already completed for this repository on 2026-12-08.** Kept here so the setup
+can be reproduced for a second brand or a fresh account.
 
 ### 2.1 Push the repository
 
@@ -445,28 +452,52 @@ gh workflow run "Uptime CI" --repo STRK-ND/skora-uptime
 
 ## 10. Custom domain for the status page
 
-Instead of `strk-nd.github.io/skora-uptime`:
+The account-level Pages domain (`rajatskorasoft.me`) was removed on 2026-12-08, so
+this project page can now take its own domain. Order matters — do DNS first, or the
+`github.io` URL will redirect into a domain that is not live yet.
 
-1. DNS: add `CNAME  status  →  strk-nd.github.io`
-2. `.upptimerc.yml`:
+1. **DNS first** (Hostinger → Domains → `skorainfotech.co.uk` → DNS / Nameservers):
 
-```yaml
-status-website:
-  cname: status.skorainfotech.co.uk
-  # delete baseUrl when cname is set
-```
+   ```
+   Type:  CNAME
+   Name:  status
+   Value: strk-nd.github.io
+   TTL:   3600
+   ```
 
-3. Push, then in **Settings → Pages → Custom domain** enter
-   `status.skorainfotech.co.uk` and enable **Enforce HTTPS** once the DNS check passes.
+2. Wait for propagation:
 
-Result: `https://status.skorainfotech.co.uk`.
+   ```powershell
+   Resolve-DnsName status.skorainfotech.co.uk
+   ```
+
+   You want the GitHub Pages IPs (185.199.108–111.153). Do not continue until this works.
+
+3. `.upptimerc.yml`: replace `baseUrl` with `cname`:
+
+   ```yaml
+   status-website:
+     cname: status.skorainfotech.co.uk
+     # delete baseUrl when cname is set
+   ```
+
+4. Push. Setup CI and Static Site CI rebuild the page, and GitHub writes a `CNAME`
+   file into `gh-pages`.
+
+5. **Settings → Pages → Custom domain** should already show
+   `status.skorainfotech.co.uk`. Wait for the DNS check to pass, then enable
+   **Enforce HTTPS**.
+
+Result: `https://status.skorainfotech.co.uk`. Links in `README.md` and
+`history/summary.json` switch automatically on the next Summary CI run.
 
 ---
 
 ## 11. Security and rotation
 
-- `GH_PAT` is the only long-lived credential. Rotate it every 90 days:
-  generate a new token, `gh secret set GH_PAT`, revoke the old one.
+- `GH_PAT` is currently the `gh` CLI OAuth token (scopes: `repo`, `workflow`) so the
+  first deployment could push. Replace it with a fine-grained PAT scoped to this
+  repository when convenient — the steps are in §2.3. Rotate every 90 days.
 - Never commit tokens. `.gitignore` already excludes `node_modules/`, `reports/`,
   and the generated `site/` folder.
 - The repo is public. Site URLs and downtime history are public. Do not add
