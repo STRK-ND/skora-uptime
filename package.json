@@ -1,0 +1,21 @@
+{
+  "name": "skora-uptime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Uptime monitor and public status page for Skora Infotech websites, powered by Upptime.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "list": "node scripts/sites.mjs list",
+    "add": "node scripts/sites.mjs add",
+    "remove": "node scripts/sites.mjs remove",
+    "validate": "node scripts/sites.mjs validate",
+    "check": "node scripts/check.mjs",
+    "verify": "npm run validate && npm run check"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.1"
+  }
+}

@@ -1,0 +1,148 @@
+# ============================================================================
+#  Skora Infotech — uptime monitor configuration
+#  Docs: https://upptime.js.org/docs/configuration
+#
+#  This is the ONLY file you edit to add, remove, or rename a monitored site.
+#  Every workflow in .github/workflows is regenerated from this file by the
+#  "Setup CI" workflow — never edit those workflows by hand.
+# ============================================================================
+
+owner: STRK-ND # GitHub user/org that owns this repository
+repo: skora-uptime # Repository name (also the GitHub Pages base path)
+
+# Sent to the GitHub API. Use your GitHub username.
+user-agent: STRK-ND
+
+# Pause between checks so 14 sites never hit the runner at once.
+delay: 1000
+
+# Default owner for every downtime issue.
+assignees:
+  - STRK-ND
+
+# Keep incidents shorter than 15 minutes instead of silently deleting them.
+# Set to false if the issue list gets too noisy.
+skipDeleteIssues: true
+
+# Strict least-privilege allowlist. Add notification secret names here when
+# you enable alerts (see docs/RUNBOOK.md → Notifications). GH_PAT is passed
+# separately by the generated workflows and must not be listed.
+secrets: []
+
+# ----------------------------------------------------------------------------
+#  MONITORED WEBSITES
+#
+#  slug   = permanent identifier used in URLs, history/ and api/ file names.
+#           NEVER change a slug after launch — it resets that site's history.
+#  name   = human label shown on the status page and in issues. Safe to edit.
+# ----------------------------------------------------------------------------
+sites:
+  - name: ISO Sky Engineering
+    url: https://www.isoskyeng.com
+    slug: isosky-eng
+
+  # ⚠ TLS certificate expires 2026-12-10 — Let's Encrypt renewal is overdue.
+  # Fix the renewal timer before this date; the monitor will flip to "down"
+  # as soon as the certificate expires.
+  - name: Adya Group
+    url: https://adyagroup.co.in
+    slug: adya-group
+
+  # ⚠ Server sends the leaf certificate without the Let's Encrypt "YR1"
+  # intermediate. Browsers repair this via AIA; Node, curl, and GitHub Actions
+  # do not, so the check fails TLS verification. Fix the web server to serve
+  # fullchain.pem. If that host cannot be fixed quickly, uncomment the line
+  # below to monitor availability while ignoring the broken chain.
+  - name: Ashutosh Jha Ortho
+    url: https://ashutoshjhaortho.com
+    slug: ashutosh-jha-ortho
+    # __dangerous__disable_verify_peer: true
+
+  - name: Swasti Bone & Women Clinic
+    url: https://www.swastiboneandwomenclinic.com
+    slug: swasti-clinic
+
+  - name: Kinesis Physio Care
+    url: https://kinesisphysiocare.in
+    slug: kinesis-physio
+
+  - name: Relief Physiotherapy
+    url: https://www.reliefphysiotherapy.space
+    slug: relief-physio
+
+  - name: Thera Kids Noida
+    url: https://www.therakidsnoida.com
+    slug: thera-kids
+
+  - name: KR Physiotherapy
+    url: https://krphysiotheraphy.com
+    slug: kr-physio
+
+  - name: Shivayra
+    url: https://shivayra.in
+    slug: shivayra
+
+  - name: Krishi Rasha
+    url: https://krishirasha.skorainfotech.co.uk
+    slug: krishi-rasha
+
+  - name: Oncocure Clinic
+    url: https://oncocureclinic.com
+    slug: oncocure
+
+  - name: Wellness Physiotherapy
+    url: https://wellnessphysiotherapy.in
+    slug: wellness-physio
+
+  # ⚠ HTTPS on this subdomain serves a self-signed "blocked" certificate
+  # (issuer CN=blocked, 10-year validity) — browsers show a security warning.
+  # This is a real defect: issue a Let's Encrypt certificate for the subdomain
+  # (certbot --nginx -d dentalcureclinic.skorainfotech.co.uk) or point the
+  # monitor at http:// to track availability only.
+  - name: Dental Cure Clinic
+    url: https://dentalcureclinic.skorainfotech.co.uk
+    slug: dental-cure
+
+  - name: Noida Orthopedic Clinic
+    url: https://noidaorthopedicclinic.com
+    slug: noida-ortho
+
+# ----------------------------------------------------------------------------
+#  PUBLIC STATUS PAGE
+# ----------------------------------------------------------------------------
+status-website:
+  # No custom domain yet: served from https://strk-nd.github.io/skora-uptime/
+  # When you add status.skorainfotech.co.uk, DELETE baseUrl and use:
+  #   cname: status.skorainfotech.co.uk
+  baseUrl: /skora-uptime
+
+  name: Skora Infotech — Website Status
+  logoUrl: https://raw.githubusercontent.com/STRK-ND/skora-uptime/HEAD/assets/logo.svg
+  faviconSvg: https://raw.githubusercontent.com/STRK-ND/skora-uptime/HEAD/assets/logo.svg
+
+  theme: light
+  introTitle: "**Every client website, watched every 5 minutes.**"
+  introMessage: Live uptime, response times, and incident history for all Skora Infotech properties. Powered by GitHub Actions, Issues, and Pages — no server, no subscription. Subscribe to [issues](https://github.com/STRK-ND/skora-uptime/issues) to get an email the moment a site goes down.
+
+  navbar:
+    - title: Status
+      href: /
+    - title: Incidents
+      href: https://github.com/STRK-ND/skora-uptime/issues
+    - title: Skora Infotech
+      href: https://skorainfotech.co.uk
+
+  i18n:
+    footer: © 2026 Skora Infotech · monitored 24/7 by Upptime
+
+# ----------------------------------------------------------------------------
+#  SCHEDULES (UTC). GitHub Actions cannot run more often than every 5 minutes.
+# ----------------------------------------------------------------------------
+workflowSchedule:
+  uptime: "*/5 * * * *" # check all sites
+  responseTime: "0 23 * * *" # rebuild response-time aggregates
+  staticSite: "0 1 * * *" # rebuild the status page
+  summary: "0 0 * * *" # rebuild README + history/summary.json
+  graphs: "0 0 * * *" # rebuild PNG graphs
+  updates: "0 3 * * *"
+  updateTemplate: "0 0 * * *"

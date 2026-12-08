@@ -1,0 +1,35 @@
+name: Validate config
+
+on:
+  push:
+    paths:
+      - ".upptimerc.yml"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - ".upptimerc.yml"
+      - "scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Check .upptimerc.yml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install tooling
+        run: npm ci --ignore-scripts
+
+      - name: Validate site list
+        run: npm run validate
