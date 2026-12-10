@@ -1,0 +1,48 @@
+name: Add a monitored site
+description: Add one website to the status page and the five-minute monitor.
+title: "[Add site] "
+labels: ["add-site"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One website per issue. A repository collaborator runs this request:
+        it edits `.upptimerc.yml`, validates the result, and opens a pull
+        request for review. Merging it starts monitoring within a few minutes.
+
+        Anyone can open the issue; only collaborators can merge it.
+
+  - type: input
+    id: name
+    attributes:
+      label: Site name
+      description: What patients see on the status page.
+      placeholder: Noida Orthopedic Clinic
+    validations:
+      required: true
+
+  - type: input
+    id: url
+    attributes:
+      label: Website URL
+      description: The exact address a patient opens, including https:// or http://.
+      placeholder: https://noidaorthopedicclinic.com
+    validations:
+      required: true
+
+  - type: input
+    id: slug
+    attributes:
+      label: Slug (optional)
+      description: Permanent identifier used in file names and URLs. Lowercase letters, numbers, and dashes. Leave blank to derive it from the name.
+      placeholder: noida-ortho
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: This site is a Skora Infotech property or a client we maintain.
+          required: true

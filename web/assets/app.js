@@ -194,7 +194,12 @@ async function loadGitHub() {
       getJSON(`${API}/issues?state=all&per_page=30&sort=created&direction=desc`),
       getJSON(`${API}/actions/workflows/uptime.yml/runs?per_page=1`),
     ]);
-    state.issues = issues.filter((issue) => !issue.pull_request);
+    state.issues = issues.filter((issue) => {
+      if (issue.pull_request) return false;
+      const labels = (issue.labels ?? []).map((label) => (typeof label === "string" ? label : label.name));
+      // "Add a site" requests are not incidents.
+      return !labels.includes("add-site") && !issue.title.startsWith("[Add site]");
+    });
     const latest = runs?.workflow_runs?.[0];
     if (latest) state.lastRun = latest.updated_at ?? latest.created_at ?? null;
     state.githubAt = Date.now();
@@ -923,10 +928,123 @@ document.addEventListener("visibilitychange", () => {
   if (Date.now() - (state.loadedAt ?? 0) > SUMMARY_INTERVAL) refresh();
 });
 
+/* -------------------------------------------------------------- add a site */
+
+const addSite = (() => {
+  const dialog = $("add-site");
+  const opener = $("add-site-open");
+  const form = $("add-site-form");
+  const nameInput = $("new-name");
+  const urlInput = $("new-url");
+  const slugInput = $("new-slug");
+  const preview = $("slug-preview");
+  const errorNote = $("add-site-error");
+  const submit = $("add-site-submit");
+
+  if (!dialog || !opener) return null;
+
+  const slugify = (value) =>
+    value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/&/g, " and ")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .replace(/-{2,}/g, "-");
+
+  const currentSlug = () => (slugInput.value.trim() ? slugify(slugInput.value) : slugify(nameInput.value));
+
+  function syncPreview() {
+    preview.textContent = currentSlug() || "—";
+  }
+
+  function showError(message) {
+    errorNote.textContent = message;
+    errorNote.hidden = false;
+  }
+
+  function clearError() {
+    errorNote.hidden = true;
+    errorNote.textContent = "";
+  }
+
+  function submitForm() {
+    clearError();
+
+    const name = nameInput.value.trim();
+    const rawUrl = urlInput.value.trim();
+    const slug = slugInput.value.trim();
+
+    if (name.length < 2) return showError("Give the site a name patients will recognise.");
+
+    let url;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      return showError("That URL is not valid. Include https:// or http://.");
+    }
+    if (!["http:", "https:"].includes(url.protocol)) return showError("Use an http:// or https:// address.");
+    if (!url.hostname.includes(".")) return showError("That hostname does not look complete.");
+    if (slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      return showError("The slug may only use lowercase letters, numbers, and single dashes.");
+    }
+
+    const params = new URLSearchParams({
+      template: "add-site.yml",
+      labels: "add-site",
+      title: `Add site: ${name}`,
+      name,
+      url: rawUrl,
+      slug: slug || slugify(name),
+    });
+
+    window.open(
+      `https://github.com/${OWNER}/${REPO}/issues/new?${params.toString()}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    dialog.close();
+  }
+
+  opener.addEventListener("click", () => {
+    clearError();
+    syncPreview();
+    dialog.showModal();
+    nameInput.focus();
+  });
+
+  nameInput.addEventListener("input", () => {
+    if (!slugInput.value.trim()) syncPreview();
+  });
+
+  slugInput.addEventListener("input", syncPreview);
+  submit.addEventListener("click", submitForm);
+
+  form.addEventListener("submit", (event) => {
+    // method="dialog" buttons close the dialog; the primary action is explicit.
+    if (event.submitter === submit) event.preventDefault();
+  });
+
+  form.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+      submitForm();
+    }
+  });
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  return { open: () => opener.click() };
+})();
+
 setInterval(() => {
   if (document.visibilityState !== "visible" || state.probing) return;
   refresh();
 }, SUMMARY_INTERVAL);
+
 setInterval(tick, 1000);
 
 state.rowRefs = new Map();

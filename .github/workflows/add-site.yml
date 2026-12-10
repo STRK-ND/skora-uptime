@@ -1,0 +1,91 @@
+# Turns an "Add a monitored site" issue into a reviewed pull request.
+#
+# The issue body is treated as data: scripts/apply-add-site.mjs validates every
+# field and calls scripts/sites.mjs with an argument array, so nothing from the
+# issue reaches a shell. Only repository collaborators are accepted.
+
+name: Add site
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  propose:
+    name: Edit .upptimerc.yml
+    if: contains(github.event.issue.labels.*.name, 'add-site')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install tooling
+        run: npm ci --ignore-scripts
+
+      - name: Read the issue
+        id: site
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_ASSOCIATION: ${{ github.event.issue.author_association }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+        run: node scripts/apply-add-site.mjs
+
+      - name: Validate the configuration
+        run: npm run validate
+
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          NAME: ${{ steps.site.outputs.name }}
+          URL: ${{ steps.site.outputs.url }}
+          SLUG: ${{ steps.site.outputs.slug }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          branch="add-site/$SLUG"
+
+          git config user.name "Skora Uptime Bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add .upptimerc.yml
+          git commit -m "Add $NAME to the monitor"
+          git push --force origin "$branch"
+
+          body=$(printf 'Adds **%s** (%s) to the five-minute monitor with the permanent slug `%s`.\n\nMerging this pull request runs Setup CI, regenerates the workflows, then triggers an immediate check and summary rebuild, so the site appears on the status page within a couple of minutes.\n\nCloses #%s' "$NAME" "$URL" "$SLUG" "$NUMBER")
+          pr=$(gh pr create --base main --head "$branch" --title "Add site: $NAME" --body "$body" --label add-site 2>/dev/null || gh pr list --head "$branch" --json url --jq '.[0].url')
+
+          echo "PR_URL=$pr" >> "$GITHUB_ENV"
+          echo "### $NAME" >> "$GITHUB_STEP_SUMMARY"
+          echo "$URL — slug \`$SLUG\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "$pr" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Reply on the issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          NUMBER: ${{ github.event.issue.number }}
+          PR_URL: ${{ env.PR_URL }}
+        run: |
+          gh issue comment "$NUMBER" --body "Pull request opened for review: $PR_URL"
+
+      - name: Explain the failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          NUMBER: ${{ github.event.issue.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$NUMBER" --body "I could not add this site automatically. The run log has the reason: $RUN"

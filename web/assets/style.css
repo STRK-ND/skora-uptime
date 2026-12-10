@@ -659,6 +659,216 @@ html[data-state="outage"] .hero__state {
   color: var(--text);
 }
 
+/* ---------- buttons ------------------------------------------------------ */
+
+.panel__tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.panel__tools .search {
+  height: 34px;
+  padding-block: 0;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--bg-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s var(--ease), background 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+
+.btn:hover {
+  color: var(--text);
+  background: var(--bg-3);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.btn:active {
+  transform: translateY(0.5px);
+}
+
+.btn--accent {
+  color: #04121b;
+  background: linear-gradient(180deg, #7dd3fc, #38bdf8);
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 10px 24px -14px rgba(56, 189, 248, 0.9);
+}
+
+.btn--accent:hover {
+  color: #04121b;
+  background: linear-gradient(180deg, #a5e4fd, #4cc3f9);
+  border-color: rgba(56, 189, 248, 0.7);
+}
+
+/* ---------- add-site dialog ---------------------------------------------- */
+
+.dialog {
+  width: min(470px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-1);
+  color: var(--text);
+  box-shadow: 0 50px 90px -40px rgba(0, 0, 0, 0.95);
+  overflow: auto;
+}
+
+.dialog::backdrop {
+  background: rgba(3, 5, 8, 0.7);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.dialog[open] {
+  animation: dialogIn 0.22s var(--ease-out);
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 22px;
+}
+
+.dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.dialog__sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field__label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.field__optional {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-4);
+}
+
+.field input {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.field input::placeholder {
+  color: var(--text-4);
+}
+
+.field input:focus {
+  border-color: rgba(56, 189, 248, 0.5);
+  background: var(--bg-3);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+}
+
+.field__hint {
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--text-4);
+}
+
+.field__hint code,
+.dialog__note code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.field__error {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 92, 108, 0.3);
+  border-radius: 8px;
+  background: rgba(255, 92, 108, 0.08);
+  font-size: 12.5px;
+  color: #ffb0b8;
+}
+
+.dialog__note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-4);
+}
+
+.dialog__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.dialog__actions {
+  display: flex;
+  gap: 8px;
+}
+
 /* ---------- service table ------------------------------------------------ */
 
 .table__head,
@@ -1196,6 +1406,20 @@ html[data-state="outage"] .hero__state {
 
   .search {
     width: 100%;
+  }
+
+  .panel__tools {
+    justify-content: flex-start;
+  }
+
+  .dialog__foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .dialog__actions {
+    justify-content: flex-end;
   }
 
   .table__head {

@@ -99,7 +99,9 @@ function addSite(doc, sites, { name, url, slug }) {
   assertNewSite(sites, name.trim(), cleanUrl, finalSlug);
 
   const seq = doc.get("sites");
-  seq.add(doc.createNode({ name: name.trim(), url: cleanUrl, slug: finalSlug }));
+  const node = doc.createNode({ name: name.trim(), url: cleanUrl, slug: finalSlug });
+  node.spaceBefore = true; // keep the blank line between entries
+  seq.add(node);
   return { name: name.trim(), url: cleanUrl, slug: finalSlug };
 }
 

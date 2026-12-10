@@ -44,7 +44,10 @@ Everything needed to run, extend, and debug this monitor. Written for one operat
 | Workflow | Schedule (UTC) | Job |
 | --- | --- | --- |
 | Uptime CI | every 5 min | Check all sites, write history, open/close issues |
-| Static Site CI | 01:00 daily + on push | Rebuild and deploy the status page |
+| Static Site CI | 01:00 daily + on push | Rebuild the legacy Upptime page (not published) |
+| Status Page | on push to `web/**` | Build `web/` and deploy it with Pages actions |
+| Add site | on an issue labeled `add-site` | Validate the request, edit `.upptimerc.yml`, open a PR |
+| Refresh after config change | on `.upptimerc.yml` push | Start a check immediately, then rebuild the summary |
 | Summary CI | 00:00 daily | Rebuild `README.md` table + `history/summary.json` |
 | Graphs CI | 00:00 daily | Rebuild response-time PNGs |
 | Response Time CI | 23:00 daily | Rebuild response-time aggregates |
@@ -153,7 +156,7 @@ The script:
 - rejects duplicate URLs and duplicate slugs,
 - inserts the entry in place, preserving all comments.
 
-### Option B — edit YAML by hand
+### Option B - edit YAML by hand
 
 ```yaml
 sites:
@@ -178,6 +181,23 @@ Second Clinic | https://secondclinic.in
 node scripts/sites.mjs import sites.txt
 npm run validate
 ```
+
+### Option D - from the status page panel (no local setup)
+
+Open https://strk-nd.github.io/skora-uptime, click **Add a site**, and fill in the
+name, URL, and optional slug. The button opens a prefilled GitHub issue
+(`.github/ISSUE_TEMPLATE/add-site.yml`); submitting it is the whole request.
+
+- The **Add site** workflow validates the issue, edits `.upptimerc.yml` on a
+  branch, and opens a pull request. Only issues from collaborators are accepted.
+- Merging that pull request runs Setup CI, then **Refresh after config change**
+  starts an immediate check and rebuilds the summary, so the site appears on the
+  page in about two minutes instead of waiting for the next daily summary.
+- The issue closes automatically when the pull request merges.
+
+The page's form only *prefills* the issue. It never holds a token and never writes
+to the repository, so a public visitor can draft a request but cannot change the
+monitor.
 
 ### What happens after you push
 
@@ -643,7 +663,7 @@ plan for Pages.
 | README table empty | Summary CI never ran after setup | `gh workflow run "Summary CI"` |
 | Graphs missing | Graphs CI failed | `gh workflow run "Graphs CI"` |
 | `history/<slug>.yml` missing | Setup CI skipped the site | Re-run Setup CI, check Actions log |
-| New site not on status page | Static Site CI not finished | Wait 2 minutes, then run it manually |
+| New site not on status page | Refresh workflow did not finish | Check the "Refresh after config change" run, then run Summary CI manually |
 | Checks run late | GitHub cron throttling | Expected; 5–15 min drift at peak |
 
 Logs: `gh run list --repo STRK-ND/skora-uptime` then
