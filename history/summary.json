@@ -250,5 +250,25 @@
     "timeMonth": 1421,
     "timeYear": 1421,
     "dailyMinutesDown": {}
+  },
+  {
+    "name": "Test Clinic Noida",
+    "url": "https://testclinic.example.com",
+    "icon": "https://icons.duckduckgo.com/ip3/testclinic.example.com.ico",
+    "slug": "test-clinic-noida",
+    "status": "up",
+    "uptime": "66.04%",
+    "uptimeDay": "66.04%",
+    "uptimeWeek": "66.04%",
+    "uptimeMonth": "66.04%",
+    "uptimeYear": "66.04%",
+    "time": 0,
+    "timeDay": 0,
+    "timeWeek": 0,
+    "timeMonth": 0,
+    "timeYear": 0,
+    "dailyMinutesDown": {
+      "2026-12-10": 0
+    }
   }
 ]
