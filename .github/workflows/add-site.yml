@@ -66,7 +66,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$branch"
           git add .upptimerc.yml
-          git commit -m "Add $NAME to the monitor"
+          # [skip ci] keeps the monitor from checking an unmerged site and opening
+          # a false incident. Merging this branch still runs every workflow.
+          git commit -m "Add $NAME to the monitor [skip ci]"
           git push --force origin "$branch"
 
           body=$(printf 'Adds **%s** (%s) to the five-minute monitor with the permanent slug `%s`.\n\nMerging this pull request runs Setup CI, regenerates the workflows, then triggers an immediate check and summary rebuild, so the site appears on the status page within a couple of minutes.\n\nCloses #%s' "$NAME" "$URL" "$SLUG" "$NUMBER")
