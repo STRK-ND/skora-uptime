@@ -8,11 +8,16 @@ name: Add site
 
 on:
   issues:
-    types: [opened, labeled]
+    types: [opened]
 
 permissions:
   contents: read
   issues: write
+
+# One proposal per issue. Re-run the job from the Actions tab to retry.
+concurrency:
+  group: add-site-${{ github.event.issue.number }}
+  cancel-in-progress: true
 
 jobs:
   propose:
