@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Skora Infotech status mark">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#101c33"/>
+    </linearGradient>
+    <linearGradient id="pulse" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.55" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g opacity="0.14" stroke="#94a3b8" stroke-width="2">
+    <path d="M96 160h320M96 256h320M96 352h320"/>
+    <path d="M160 96v320M256 96v320M352 96v320"/>
+  </g>
+  <path d="M88 268h78l30-74 46 158 40-118 26 34h116"
+        fill="none" stroke="url(#pulse)" stroke-width="26"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="424" cy="268" r="18" fill="#22d3ee"/>
+</svg>
