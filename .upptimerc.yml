@@ -117,6 +117,10 @@ sites:
     url: https://noidaorthopedicclinic.com
     slug: noida-ortho
 
+  - name: Test Clinic Noida
+    url: https://testclinic.example.com
+    slug: test-clinic-noida
+
 # ----------------------------------------------------------------------------
 #  PUBLIC STATUS PAGE
 # ----------------------------------------------------------------------------
