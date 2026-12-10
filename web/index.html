@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Skora Infotech — System Status</title>
-    <meta name="description" content="Live availability, response times and incident history for every Skora Infotech client website. Checks run every five minutes." />
+    <meta name="description" content="Live availability, response times and incident history for every Skora Infotech client website. Your browser checks each site every minute; GitHub records the history." />
     <meta name="theme-color" content="#08090A" />
     <meta property="og:title" content="Skora Infotech — System Status" />
     <meta property="og:description" content="Live availability and response times for every Skora Infotech client website." />
@@ -46,7 +46,7 @@
             <span class="live__dot" aria-hidden="true"></span>
             <span class="live__text" id="live-text">Connecting</span>
           </span>
-          <button class="iconbtn" id="refresh" type="button" title="Refresh now" aria-label="Refresh now">
+          <button class="iconbtn" id="refresh" type="button" title="Check every site now" aria-label="Check every site now">
             <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
               <path
                 d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3.2h-3.2"
@@ -68,13 +68,13 @@
         <div class="hero__copy">
           <p class="eyebrow">
             <span class="eyebrow__line" aria-hidden="true"></span>
-            System status
+            Live status
           </p>
           <h1 class="hero__title" id="hero-title">
-            <span class="hero__state" id="hero-state">Checking systems</span>
+            <span class="hero__state" id="hero-state">Checking every site</span>
           </h1>
           <p class="hero__sub" id="hero-sub">
-            Reading the latest checks from GitHub Actions.
+            Your browser is opening each website right now.
           </p>
 
           <div class="hero__facts" id="hero-facts" hidden>
@@ -89,45 +89,37 @@
             </div>
             <div class="fact__rule" aria-hidden="true"></div>
             <div class="fact">
-              <span class="fact__value" id="fact-latency">—</span>
-              <span class="fact__label">median response</span>
+              <span class="fact__value" id="fact-monitor">—</span>
+              <span class="fact__label">last monitor run</span>
             </div>
           </div>
         </div>
 
         <div class="hero__pulse" aria-hidden="true">
-          <svg class="pulse" viewBox="0 0 320 96" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="pulseStroke" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stop-color="#22D3EE" stop-opacity="0.15" />
-                <stop offset="0.35" stop-color="#22D3EE" />
-                <stop offset="0.7" stop-color="#38BDF8" />
-                <stop offset="1" stop-color="#818CF8" stop-opacity="0.2" />
-              </linearGradient>
-            </defs>
-            <path class="pulse__track" d="M0 52h56l14-30 18 62 16-46 12 14h58l14-22 16 40 12-18h104" />
-            <path class="pulse__line" d="M0 52h56l14-30 18 62 16-46 12 14h58l14-22 16 40 12-18h104" />
-          </svg>
-          <p class="pulse__caption">Every five minutes · GitHub Actions</p>
+          <div class="globe">
+            <div class="globe__halo"></div>
+            <canvas id="globe" width="720" height="480"></canvas>
+          </div>
+          <p class="pulse__caption" id="probe-caption">Live check running</p>
         </div>
       </section>
 
       <!-- KPI strip ----------------------------------------------------- -->
       <section class="kpis" aria-label="Summary" id="kpis" hidden>
         <article class="kpi">
-          <span class="kpi__label">Operational</span>
+          <span class="kpi__label">Reachable now</span>
           <span class="kpi__value" id="kpi-up">—<span class="kpi__of" id="kpi-total"></span></span>
           <span class="kpi__note" id="kpi-up-note">—</span>
         </article>
         <article class="kpi">
-          <span class="kpi__label">Fastest</span>
-          <span class="kpi__value" id="kpi-fastest">—</span>
-          <span class="kpi__note" id="kpi-fastest-note">—</span>
+          <span class="kpi__label">Live response</span>
+          <span class="kpi__value" id="kpi-live">—</span>
+          <span class="kpi__note" id="kpi-live-note">—</span>
         </article>
         <article class="kpi">
-          <span class="kpi__label">Slowest</span>
-          <span class="kpi__value" id="kpi-slowest">—</span>
-          <span class="kpi__note" id="kpi-slowest-note">—</span>
+          <span class="kpi__label">30-day uptime</span>
+          <span class="kpi__value" id="kpi-uptime">—</span>
+          <span class="kpi__note" id="kpi-uptime-note">—</span>
         </article>
         <article class="kpi">
           <span class="kpi__label">Open incidents</span>
@@ -173,6 +165,13 @@
           </div>
         </div>
 
+        <p class="panel__legend">
+          <span><i class="legend-dot" data-status="up"></i> answered just now</span>
+          <span><i class="legend-dot" data-status="degraded"></i> no answer from your network</span>
+          <span><i class="legend-dot" data-status="down"></i> monitor reports an outage</span>
+          <span><i class="legend-dot" data-status="idle"></i> not probed</span>
+        </p>
+
         <p class="panel__empty" id="empty" hidden>No service matches that filter.</p>
       </section>
 
@@ -205,8 +204,11 @@
           <span>Skora Infotech</span>
         </p>
         <p class="footer__note">
-          Availability data collected every five minutes by GitHub Actions, published from
-          <a href="https://github.com/STRK-ND/skora-uptime" target="_blank" rel="noreferrer">this public repository</a>.
+          Two layers. Your browser reaches every site directly, so the status above is true for
+          the page you are reading, right now. The uptime percentages come from a
+          <a href="https://github.com/STRK-ND/skora-uptime" target="_blank" rel="noreferrer">public GitHub Actions monitor</a>
+          that runs on GitHub's best-effort five-minute schedule — GitHub can delay a scheduled run
+          by an hour or more, and the panel always prints the last run it actually completed.
           No servers, no subscription.
         </p>
         <p class="footer__stamp" id="stamp">—</p>

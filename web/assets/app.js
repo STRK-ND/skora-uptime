@@ -1,12 +1,13 @@
 /**
  * Skora Infotech — status page.
  *
- * Reads the data Upptime already publishes in this repository:
- *   history/summary.json   — per-site status, uptime windows, latency
- *   issues + commits       — incidents and the timestamp of the newest check
+ * Three layers of truth:
+ *   1. history/summary.json      uptime windows and averages recorded by Upptime
+ *   2. Actions workflow runs     when the monitor last actually completed
+ *   3. a live probe              your browser opens every site, every minute
  *
- * Nothing here writes to the repository, and no token is used: every request
- * is an anonymous read from a public source.
+ * Only the last one is real time, and it is labelled that way. Nothing here
+ * writes to the repository and no token is used.
  */
 
 const OWNER = "STRK-ND";
@@ -15,8 +16,10 @@ const REPO = "skora-uptime";
 const SUMMARY_URL = `https://raw.githubusercontent.com/${OWNER}/${REPO}/HEAD/history/summary.json`;
 const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
 
-const SUMMARY_INTERVAL = 60_000; // every minute
-const GITHUB_INTERVAL = 5 * 60_000; // GitHub's anonymous rate limit is 60/hour
+const SUMMARY_INTERVAL = 60_000; // summary.json
+const GITHUB_INTERVAL = 5 * 60_000; // anonymous API budget: 60/hour
+const PROBE_TIMEOUT = 8_000;
+const PROBE_STAGGER = 90; // space the requests so a slow host cannot block the rest
 const SLOW_MS = 2_500;
 
 const $ = (id) => document.getElementById(id);
@@ -30,15 +33,15 @@ const el = {
   facts: $("hero-facts"),
   factServices: $("fact-services"),
   factUptime: $("fact-uptime"),
-  factLatency: $("fact-latency"),
+  factMonitor: $("fact-monitor"),
   kpis: $("kpis"),
   kpiUp: $("kpi-up"),
   kpiTotal: $("kpi-total"),
   kpiUpNote: $("kpi-up-note"),
-  kpiFastest: $("kpi-fastest"),
-  kpiFastestNote: $("kpi-fastest-note"),
-  kpiSlowest: $("kpi-slowest"),
-  kpiSlowestNote: $("kpi-slowest-note"),
+  kpiLive: $("kpi-live"),
+  kpiLiveNote: $("kpi-live-note"),
+  kpiUptime: $("kpi-uptime"),
+  kpiUptimeNote: $("kpi-uptime-note"),
   kpiIncidents: $("kpi-incidents"),
   kpiIncidentsNote: $("kpi-incidents-note"),
   servicesSub: $("services-sub"),
@@ -49,15 +52,20 @@ const el = {
   incidentsSub: $("incidents-sub"),
   error: $("error"),
   stamp: $("stamp"),
+  caption: $("probe-caption"),
+  globe: $("globe"),
 };
 
 const state = {
   sites: [],
   issues: [],
-  lastCheck: null,
+  probes: new Map(), // slug -> { pending, ok, ms, blocked, reason, at }
+  lastRun: null, // when the GitHub monitor last finished
   loadedAt: null,
   githubAt: 0,
+  firstRender: true,
   busy: false,
+  probing: false,
   error: null,
 };
 
@@ -146,6 +154,8 @@ const dateUTC = (timestamp) =>
     timeZone: "UTC",
   });
 
+const wait = (timeout) => new Promise((resolve) => setTimeout(resolve, timeout));
+
 async function getJSON(url, { cache = "no-store" } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
@@ -165,10 +175,9 @@ async function getJSON(url, { cache = "no-store" } = {}) {
 /* --------------------------------------------------------------- fetching */
 
 async function loadSummary() {
-  const headers = { accept: "application/json" };
   const response = await fetch(`${SUMMARY_URL}?t=${Date.now()}`, {
     cache: "no-store",
-    headers,
+    headers: { accept: "application/json" },
   });
   if (!response.ok) throw new Error(`summary.json returned ${response.status}`);
   const sites = await response.json();
@@ -181,18 +190,83 @@ async function loadSummary() {
 async function loadGitHub() {
   if (Date.now() - state.githubAt < GITHUB_INTERVAL) return;
   try {
-    const [issues, commits] = await Promise.all([
+    const [issues, runs] = await Promise.all([
       getJSON(`${API}/issues?state=all&per_page=30&sort=created&direction=desc`),
-      getJSON(`${API}/commits?per_page=1`),
+      getJSON(`${API}/actions/workflows/uptime.yml/runs?per_page=1`),
     ]);
     state.issues = issues.filter((issue) => !issue.pull_request);
-    const latest = commits?.[0]?.commit?.committer?.date;
-    if (latest) state.lastCheck = latest;
+    const latest = runs?.workflow_runs?.[0];
+    if (latest) state.lastRun = latest.updated_at ?? latest.created_at ?? null;
     state.githubAt = Date.now();
   } catch {
-    // Rate-limited or offline: the page still works from summary.json alone.
+    // Rate-limited or offline: everything below still works.
   }
 }
+
+/* ---------------------------------------------------------------- probing */
+
+async function probe(site) {
+  let protocol;
+  try {
+    protocol = new URL(site.url).protocol;
+  } catch {
+    return { ok: false, ms: null, reason: "invalid URL" };
+  }
+
+  // A page served over https cannot open an http site: the browser blocks it
+  // as mixed content before a packet leaves the machine.
+  if (protocol !== "https:" && window.location.protocol === "https:") {
+    return { ok: false, blocked: true, reason: "monitored over http — browser probe blocked" };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT);
+  const started = performance.now();
+  try {
+    // no-cors: an opaque response still proves the host answered, without
+    // needing an Access-Control-Allow-Origin header from every client site.
+    await fetch(site.url, {
+      mode: "no-cors",
+      cache: "no-store",
+      redirect: "follow",
+      signal: controller.signal,
+    });
+    return { ok: true, ms: Math.round(performance.now() - started) };
+  } catch (error) {
+    return { ok: false, ms: Math.round(performance.now() - started), reason: error.name };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function probeAll({ manual = false } = {}) {
+  if (state.probing || document.visibilityState === "hidden") return;
+  if (!state.sites.length) return;
+
+  state.probing = true;
+  state.probes = new Map(state.sites.map((site) => [site.slug, { pending: true }]));
+  renderLive();
+
+  if (manual) el.refresh.classList.add("is-spinning");
+
+  await Promise.all(
+    state.sites.map(async (site, index) => {
+      await wait(index * PROBE_STAGGER);
+      const result = await probe(site);
+      state.probes.set(site.slug, { ...result, at: Date.now() });
+      paintRow(site);
+      globe.touch(site.slug, result);
+      renderLive();
+    }),
+  );
+
+  state.probing = false;
+  el.refresh.classList.remove("is-spinning");
+  renderLive();
+  globe.sync(state.sites, state.probes);
+}
+
+/* ----------------------------------------------------------------- refresh */
 
 async function refresh({ manual = false } = {}) {
   if (state.busy) return;
@@ -210,6 +284,8 @@ async function refresh({ manual = false } = {}) {
     state.busy = false;
     el.refresh.classList.remove("is-spinning");
   }
+
+  probeAll({ manual });
 }
 
 /* --------------------------------------------------------------- rendering */
@@ -217,19 +293,19 @@ async function refresh({ manual = false } = {}) {
 function renderError() {
   el.error.hidden = false;
   el.error.textContent =
-    "Could not read the latest checks from GitHub. Retrying automatically — the numbers shown below may be a moment old.";
+    "Could not read the recorded history from GitHub. The live check below still runs — the uptime percentages may be a moment old.";
   el.live.dataset.live = "error";
-  el.liveText.textContent = "Reconnecting";
+  el.liveText.textContent = "History unreachable";
 }
 
 function render() {
   const sites = state.sites;
   const total = sites.length;
-  const up = sites.filter((site) => site.status === "up").length;
   const down = sites.filter((site) => site.status !== "up");
-  const slow = sites.filter((site) => Number(site.timeDay ?? site.time) >= SLOW_MS);
+  const meanUptime =
+    sites.reduce((sum, site) => sum + (pct(site.uptimeMonth) ?? 0), 0) / (total || 1);
 
-  const heroState = down.length === 0 ? "operational" : up === 0 ? "outage" : "degraded";
+  const heroState = down.length === 0 ? "operational" : down.length === total ? "outage" : "degraded";
   document.documentElement.dataset.state = heroState;
 
   el.state.textContent =
@@ -239,67 +315,99 @@ function render() {
         ? "Major service disruption"
         : "Partial service disruption";
 
-  el.sub.textContent =
-    heroState === "operational"
-      ? `All ${total} client websites answered normally on the most recent check.`
-      : `${down.length} of ${total} websites did not respond normally: ${down
-          .map((site) => site.name)
-          .join(", ")}.`;
-
-  const med = median(sites.map((site) => Number(site.timeDay ?? site.time)));
-  const meanUptime =
-    sites.reduce((sum, site) => sum + (pct(site.uptimeMonth) ?? 0), 0) / (total || 1);
-
   el.facts.hidden = false;
   el.factServices.textContent = String(total);
   el.factUptime.textContent = `${meanUptime.toFixed(2)}%`;
-  el.factLatency.textContent = med ? ms(med) : "—";
+  el.factMonitor.textContent = state.lastRun ? relative(state.lastRun) : "—";
 
-  // KPI strip
   el.kpis.hidden = false;
-  el.kpiUp.textContent = String(up);
-  el.kpiTotal.textContent = `/${total}`;
-  el.kpiUpNote.textContent =
-    down.length === 0
-      ? slow.length
-        ? `${slow.length} slower than ${ms(SLOW_MS)}`
-        : "all checks green"
-      : down.map((site) => site.name).join(", ");
-
-  const measured = sites.filter((site) => Number(site.timeDay ?? site.time) > 0);
-  const fastest = measured.reduce(
-    (best, site) => (!best || Number(site.timeDay ?? site.time) < Number(best.timeDay ?? best.time) ? site : best),
-    null,
-  );
-  const slowest = measured.reduce(
-    (worst, site) => (!worst || Number(site.timeDay ?? site.time) > Number(worst.timeDay ?? worst.time) ? site : worst),
-    null,
-  );
-
-  el.kpiFastest.textContent = fastest ? ms(fastest.timeDay ?? fastest.time) : "—";
-  el.kpiFastestNote.textContent = fastest ? fastest.name : "—";
-  el.kpiSlowest.textContent = slowest ? ms(slowest.timeDay ?? slowest.time) : "—";
-  el.kpiSlowestNote.textContent = slowest ? slowest.name : "—";
+  el.kpiUptime.textContent = `${meanUptime.toFixed(2)}%`;
+  el.kpiUptimeNote.textContent = "recorded by the GitHub monitor";
 
   const open = state.issues.filter((issue) => issue.state === "open");
   el.kpiIncidents.textContent = String(open.length);
   el.kpiIncidentsNote.textContent = open.length
     ? "investigating now"
-    : state.issues.length
-      ? `${state.issues.length} resolved in total`
-      : "none on record";
+    : !state.githubAt
+      ? "loading…"
+      : state.issues.length
+        ? `${state.issues.length} resolved in total`
+        : "none on record";
 
-  el.servicesSub.textContent = `${total} endpoints · checked every 5 minutes · click a row to open the site`;
+  el.servicesSub.textContent = `${total} endpoints · live check every 60 seconds`;
   el.live.dataset.live = "ok";
 
   renderRows();
-
+  renderLive();
   el.incidentsSub.textContent = state.githubAt
     ? `${state.issues.length} recorded via GitHub Issues`
     : "Waiting for the issue tracker.";
   renderIncidents();
   renderStamp();
+  globe.sync(sites, state.probes);
   tick();
+}
+
+function renderLive() {
+  const sites = state.sites;
+  const total = sites.length;
+  const probes = [...state.probes.values()];
+  const pending = probes.filter((probe) => probe.pending).length;
+  const blocked = probes.filter((probe) => probe.blocked).length;
+  const answered = probes.filter((probe) => probe.ok).length;
+  const failed = probes.filter((probe) => !probe.pending && !probe.ok && !probe.blocked);
+  const measured = probes.filter((probe) => probe.ok).map((probe) => probe.ms);
+
+  el.kpiUp.textContent = String(answered);
+  el.kpiTotal.textContent = `/${total}`;
+  el.kpiUpNote.textContent = pending
+    ? `${pending} still opening`
+    : failed.length
+      ? `${failed.length} did not answer from your network`
+      : "answered your browser just now";
+
+  const med = median(measured);
+  el.kpiLive.textContent = pending && !measured.length ? "—" : med ? ms(med) : "—";
+  el.kpiLiveNote.textContent = pending
+    ? "measuring…"
+    : failed.length
+      ? `${failed.length} unreachable`
+      : "median from your connection";
+
+  el.live.dataset.live = state.error ? "error" : failed.length ? "warn" : "ok";
+  el.liveText.textContent = pending
+    ? `Checking ${answered}/${total}`
+    : failed.length
+      ? `${answered}/${total} answered`
+      : `${answered}/${total} live`;
+
+  el.caption.textContent = pending
+    ? `Opening ${total} sites · ${pending} left`
+    : `${answered}/${total} answered · ${clockUTC(Date.now())} UTC`;
+
+  if (state.probing) {
+    el.sub.textContent = `Opening ${total} websites directly from your browser…`;
+  } else if (failed.length) {
+    el.sub.textContent = `${total - failed.length} of ${total} websites answered your browser just now. ${failed
+      .map((probe) => nameOf(probe))
+      .filter(Boolean)
+      .join(", ")} did not — that can be a real fault or your own network blocking it. Monitor last completed ${relative(
+      state.lastRun,
+    )}.`;
+  } else {
+    el.sub.textContent = `${answered} of ${total} client websites answered your browser just now${
+      blocked
+        ? `; ${blocked} uses a plain http link, so only the GitHub monitor can check it`
+        : ""
+    }. Monitor last completed ${relative(state.lastRun)}.`;
+  }
+
+  el.factMonitor.textContent = state.lastRun ? relative(state.lastRun) : "—";
+}
+
+function nameOf(probe) {
+  const entry = state.sites.find((site) => state.probes.get(site.slug) === probe);
+  return entry?.name ?? null;
 }
 
 function renderRows() {
@@ -312,25 +420,26 @@ function renderRows() {
   el.rows.replaceChildren();
   el.empty.hidden = sites.length > 0 || !state.sites.length;
 
+  state.rowRefs.clear();
   const fragment = document.createDocumentFragment();
+  const entering = state.firstRender;
 
-  for (const site of sites) {
+  sites.forEach((site, index) => {
     const row = document.createElement("a");
-    row.className = "row";
+    row.className = entering ? "row row--enter" : "row";
+    row.style.setProperty("--i", String(index));
     row.href = site.url;
     row.target = "_blank";
     row.rel = "noreferrer";
     row.setAttribute("role", "row");
-    row.setAttribute("aria-label", `${site.name}, ${site.status === "up" ? "operational" : "not responding"}`);
 
-    // service identity
     const svc = document.createElement("span");
     svc.className = "svc";
     svc.setAttribute("role", "cell");
 
     const dot = document.createElement("span");
     dot.className = "svc__dot";
-    dot.dataset.status = site.status === "up" ? "up" : site.status === "degraded" ? "degraded" : "down";
+    dot.dataset.status = "idle";
     dot.setAttribute("aria-hidden", "true");
 
     const badge = document.createElement("span");
@@ -360,20 +469,18 @@ function renderRows() {
 
     svc.append(dot, badge, body);
 
-    // uptime trio
     const uptimes = document.createElement("span");
     uptimes.className = "row__uptimes";
     const windows = ["24-hour uptime", "7-day uptime", "30-day uptime"];
-    [site.uptimeDay, site.uptimeWeek, site.uptimeMonth].forEach((value, index) => {
+    [site.uptimeDay, site.uptimeWeek, site.uptimeMonth].forEach((value, cellIndex) => {
       const cell = document.createElement("span");
       cell.className = "uptime";
       cell.setAttribute("role", "cell");
-      cell.title = windows[index];
+      cell.title = windows[cellIndex];
 
       const label = document.createElement("span");
       label.className = "uptime__value";
       label.textContent = pct(value) === null ? "—" : `${pct(value).toFixed(2)}%`;
-      label.setAttribute("aria-label", `${windows[index]}: ${label.textContent}`);
 
       const bar = document.createElement("span");
       bar.className = "uptime__bar";
@@ -387,19 +494,15 @@ function renderRows() {
       uptimes.append(cell);
     });
 
-    // response time
     const time = document.createElement("span");
     time.className = "time";
     time.setAttribute("role", "cell");
-    const response = Number(site.timeDay ?? site.time);
-    time.dataset.level = response >= SLOW_MS ? "slow" : "ok";
-    time.textContent = ms(response);
-    const unit = document.createElement("span");
-    unit.className = "time__unit";
-    unit.textContent = "avg";
-    time.append(unit);
 
-    // chevron
+    const timeValue = document.createElement("span");
+    const timeUnit = document.createElement("span");
+    timeUnit.className = "time__unit";
+    time.append(timeValue, timeUnit);
+
     const go = document.createElement("span");
     go.className = "go";
     go.setAttribute("aria-hidden", "true");
@@ -408,9 +511,59 @@ function renderRows() {
 
     row.append(svc, uptimes, time, go);
     fragment.append(row);
+
+    state.rowRefs.set(site.slug, { row, dot, timeValue, timeUnit, time });
+    paintRow(site);
+  });
+
+  state.firstRender = false;
+  state.rowRefs = state.rowRefs ?? new Map();
+  el.rows.append(fragment);
+}
+
+function liveStatus(site) {
+  const probe = state.probes.get(site.slug);
+  if (!probe || probe.pending) return "idle";
+  if (probe.ok) return "up";
+  if (probe.blocked) return "idle";
+  return site.status === "up" ? "degraded" : "down";
+}
+
+function paintRow(site) {
+  const refs = state.rowRefs?.get(site.slug);
+  if (!refs) return;
+
+  const probe = state.probes.get(site.slug);
+  const status = liveStatus(site);
+  refs.dot.dataset.status = status;
+
+  if (!probe || probe.pending) {
+    refs.timeValue.textContent = "…";
+    refs.timeUnit.textContent = "";
+    refs.time.dataset.level = "pending";
+    refs.time.title = "Live check in progress";
+    refs.row.setAttribute("aria-label", `${site.name}, checking now`);
+    return;
   }
 
-  el.rows.append(fragment);
+  if (probe.ok) {
+    refs.timeValue.textContent = ms(probe.ms);
+    refs.timeUnit.textContent = "now";
+    refs.time.dataset.level = probe.ms >= SLOW_MS ? "slow" : "ok";
+    refs.time.title = `Your browser reached this site in ${ms(probe.ms)}`;
+    refs.row.setAttribute(
+      "aria-label",
+      `${site.name}, reachable now in ${ms(probe.ms)}, ${site.uptimeMonth} uptime over 30 days`,
+    );
+  } else {
+    refs.timeValue.textContent = ms(site.timeDay ?? site.time);
+    refs.timeUnit.textContent = "avg";
+    refs.time.dataset.level = "idle";
+    refs.time.title = probe.blocked
+      ? probe.reason
+      : `Your browser could not reach this site (${probe.reason ?? "network error"}). The average is from the GitHub monitor.`;
+    refs.row.setAttribute("aria-label", `${site.name}, not reachable from your browser right now`);
+  }
 }
 
 function renderIncidents() {
@@ -471,24 +624,277 @@ function renderIncidents() {
 }
 
 function renderStamp() {
-  const when = state.lastCheck ?? state.loadedAt;
+  const when = state.lastRun ?? state.loadedAt;
   if (!when) return;
-  el.stamp.textContent = `last check ${clockUTC(when)} UTC · ${dateUTC(when)}`;
+  el.stamp.textContent = `monitor last completed ${clockUTC(when)} UTC · ${dateUTC(when)}`;
 }
-
-/* -------------------------------------------------------------------- tick */
 
 function tick() {
-  const when = state.lastCheck ?? state.loadedAt;
+  const when = state.lastRun ?? state.loadedAt;
   if (!when) return;
-  const relativeText = relative(when);
-  el.liveText.textContent = `Checked ${relativeText}`;
-  el.live.title = `Newest check recorded ${new Date(when).toISOString()}`;
-  if (state.error) {
-    el.live.dataset.live = "error";
-    el.liveText.textContent = "Reconnecting";
-  }
+  const text = relative(when);
+  el.factMonitor.textContent = text;
+  el.factMonitor.title = `Newest completed monitor run: ${new Date(when).toISOString()}`;
+  renderStamp();
 }
+
+/* -------------------------------------------------------------- 3D globe */
+
+const globe = (() => {
+  const canvas = el.globe;
+  if (!canvas) return { sync() {}, touch() {} };
+
+  const ctx = canvas.getContext("2d");
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const TILT = -0.34;
+  const DUST_COUNT = 460;
+  const RIPPLE_MS = 1_300;
+
+  let width = 0;
+  let height = 0;
+  let radius = 0;
+  let dpr = 1;
+  let frame = 0;
+  let nodes = [];
+  let ripples = [];
+  let lastPaint = 0;
+
+  const dust = Array.from({ length: DUST_COUNT }, (_, index) => {
+    const y = 1 - (index / (DUST_COUNT - 1)) * 2;
+    const ring = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = index * Math.PI * (3 - Math.sqrt(5));
+    return {
+      x: Math.cos(theta) * ring,
+      y,
+      z: Math.sin(theta) * ring,
+      size: 0.5 + Math.random() * 0.7,
+      phase: Math.random() * Math.PI * 2,
+    };
+  });
+
+  function measure() {
+    const rect = canvas.getBoundingClientRect();
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    width = Math.max(1, rect.width);
+    height = Math.max(1, rect.height);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    radius = Math.min(width, height) * 0.44;
+  }
+
+  function project(point, spin) {
+    const cos = Math.cos(spin);
+    const sin = Math.sin(spin);
+    const x = point.x * cos - point.z * sin;
+    const z = point.x * sin + point.z * cos;
+
+    const cosT = Math.cos(TILT);
+    const sinT = Math.sin(TILT);
+    const y = point.y * cosT - z * sinT;
+    const depth = point.y * sinT + z * cosT;
+
+    const distance = 2.6 + depth;
+    const perspective = 2.6 / distance;
+
+    return {
+      x: width / 2 + x * radius * perspective,
+      y: height / 2 + y * radius * perspective,
+      depth,
+      front: (1 - depth) / 2,
+    };
+  }
+
+  function rings(spin) {
+    const ringCount = 7;
+    for (let r = 0; r < ringCount; r += 1) {
+      const latitude = -Math.PI / 2 + (Math.PI / ringCount) * (r + 0.5);
+      const ringRadius = Math.cos(latitude);
+      const y = Math.sin(latitude);
+
+      ctx.beginPath();
+      for (let step = 0; step <= 72; step += 1) {
+        const theta = (step / 72) * Math.PI * 2;
+        const point = project(
+          { x: Math.cos(theta) * ringRadius, y, z: Math.sin(theta) * ringRadius },
+          spin,
+        );
+        if (step === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+      }
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.055)";
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+
+    for (let m = 0; m < 6; m += 1) {
+      const longitude = (m / 6) * Math.PI;
+      ctx.beginPath();
+      for (let step = 0; step <= 72; step += 1) {
+        const latitude = -Math.PI / 2 + (step / 72) * Math.PI;
+        const point = project(
+          {
+            x: Math.cos(latitude) * Math.cos(longitude),
+            y: Math.sin(latitude),
+            z: Math.cos(latitude) * Math.sin(longitude),
+          },
+          spin,
+        );
+        if (step === 0) ctx.moveTo(point.x, point.y);
+        else ctx.lineTo(point.x, point.y);
+      }
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.04)";
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+  }
+
+  function draw(now) {
+    const spin = reduced ? 0.55 : (now * 0.00011) % (Math.PI * 2);
+    ctx.clearRect(0, 0, width, height);
+
+    const centerX = width / 2;
+    const centerY = height / 2;
+    const halo = ctx.createRadialGradient(
+      centerX,
+      centerY,
+      radius * 0.1,
+      centerX,
+      centerY,
+      radius * 1.24,
+    );
+    halo.addColorStop(0, "rgba(56, 189, 248, 0.12)");
+    halo.addColorStop(0.55, "rgba(129, 140, 248, 0.05)");
+    halo.addColorStop(1, "rgba(8, 9, 10, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius * 1.24, 0, Math.PI * 2);
+    ctx.fill();
+
+    rings(spin);
+
+    for (const dot of dust) {
+      const point = project(dot, spin);
+      if (point.front <= 0.02) continue;
+      const alpha = 0.04 + point.front * 0.3;
+      ctx.fillStyle = `rgba(186, 204, 224, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, dot.size * (0.6 + point.front * 0.8), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const ripple of ripples) {
+      const point = project(ripple.node, spin);
+      if (point.front <= 0) continue;
+      const progress = Math.min(1, (now - ripple.at) / RIPPLE_MS);
+      if (progress >= 1) continue;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 4 + progress * 26, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(45, 212, 167, ${(0.45 * (1 - progress)).toFixed(3)})`;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+
+    const ordered = nodes.slice().sort((a, b) => a.point.depth - b.point.depth);
+    for (const node of ordered) {
+      const point = project(node.point, spin);
+      if (point.front <= 0.01) continue;
+
+      const size = 1.9 + point.front * 2.6;
+      const color = node.color;
+
+      ctx.globalAlpha = 0.25 + point.front * 0.75;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10 * point.front;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.strokeStyle = `${color}55`;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, size + 3.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    if (reduced) return;
+    frame = window.requestAnimationFrame(draw);
+  }
+
+  function start() {
+    if (frame || reduced) return;
+    frame = window.requestAnimationFrame(draw);
+  }
+
+  function stop() {
+    if (!frame) return;
+    window.cancelAnimationFrame(frame);
+    frame = 0;
+  }
+
+  function paintOnce() {
+    if (!reduced) return;
+    draw(performance.now());
+  }
+
+  function sync(sites) {
+    const total = Math.max(1, sites.length);
+    nodes = sites.map((site, index) => {
+      // Fibonacci sphere keeps every node visible while the globe turns.
+      const y = 1 - (index / Math.max(1, total - 1)) * 2;
+      const ring = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = index * Math.PI * (3 - Math.sqrt(5));
+      const probe = state.probes.get(site.slug);
+      return {
+        slug: site.slug,
+        point: {
+          x: Math.cos(theta) * ring,
+          y,
+          z: Math.sin(theta) * ring,
+        },
+        color: colorFor(site, probe),
+      };
+    });
+    paintOnce();
+  }
+
+  function colorFor(site, probe) {
+    if (!probe || probe.pending) return "#5b6470";
+    if (probe.ok) return "#2dd4a7";
+    if (probe.blocked) return "#5b6470";
+    return site.status === "up" ? "#f7b955" : "#ff5c6c";
+  }
+
+  function touch(slug, result) {
+    const node = nodes.find((entry) => entry.slug === slug);
+    if (!node) return;
+    const site = state.sites.find((entry) => entry.slug === slug);
+    node.color = site ? colorFor(site, { ...result }) : node.color;
+    if (result.ok) {
+      ripples.push({ node: node.point, at: performance.now() });
+      if (ripples.length > 18) ripples.shift();
+    }
+    paintOnce();
+  }
+
+  measure();
+  window.addEventListener("resize", () => {
+    measure();
+    paintOnce();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") stop();
+    else if (!reduced) start();
+  });
+
+  if (!reduced) start();
+
+  return { sync, touch };
+})();
 
 /* ------------------------------------------------------------------- wiring */
 
@@ -514,13 +920,14 @@ document.addEventListener("keydown", (event) => {
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
-  if (Date.now() - (state.loadedAt ?? 0) > SUMMARY_INTERVAL) {
-    state.githubAt = 0;
-    refresh();
-  }
+  if (Date.now() - (state.loadedAt ?? 0) > SUMMARY_INTERVAL) refresh();
 });
 
-setInterval(() => refresh(), SUMMARY_INTERVAL);
+setInterval(() => {
+  if (document.visibilityState !== "visible" || state.probing) return;
+  refresh();
+}, SUMMARY_INTERVAL);
 setInterval(tick, 1000);
 
+state.rowRefs = new Map();
 refresh();
