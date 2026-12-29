@@ -4,12 +4,12 @@
     "url": "https://www.isoskyeng.com",
     "icon": "https://icons.duckduckgo.com/ip3/www.isoskyeng.com.ico",
     "slug": "isosky-eng",
-    "status": "up",
-    "uptime": "87.80%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "92.43%",
-    "uptimeMonth": "87.80%",
-    "uptimeYear": "87.80%",
+    "status": "down",
+    "uptime": "88.02%",
+    "uptimeDay": "95.88%",
+    "uptimeWeek": "91.84%",
+    "uptimeMonth": "88.02%",
+    "uptimeYear": "88.02%",
     "time": 1449,
     "timeDay": 1269,
     "timeWeek": 1448,
@@ -23,7 +23,8 @@
       "2026-12-20": 671,
       "2026-12-21": 654,
       "2026-12-23": 472,
-      "2026-12-25": 291
+      "2026-12-25": 291,
+      "2026-12-29": 59
     }
   },
   {
@@ -31,12 +32,12 @@
     "url": "https://adyagroup.co.in",
     "icon": "https://icons.duckduckgo.com/ip3/adyagroup.co.in.ico",
     "slug": "adya-group",
-    "status": "up",
-    "uptime": "72.36%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "92.52%",
-    "uptimeMonth": "72.36%",
-    "uptimeYear": "72.36%",
+    "status": "down",
+    "uptime": "73.11%",
+    "uptimeDay": "96.22%",
+    "uptimeWeek": "91.98%",
+    "uptimeMonth": "73.11%",
+    "uptimeYear": "73.11%",
     "time": 889,
     "timeDay": 810,
     "timeWeek": 886,
@@ -52,7 +53,8 @@
       "2026-12-20": 661,
       "2026-12-21": 649,
       "2026-12-23": 467,
-      "2026-12-25": 286
+      "2026-12-25": 286,
+      "2026-12-29": 54
     }
   },
   {
@@ -60,12 +62,12 @@
     "url": "https://ashutoshjhaortho.com",
     "icon": "https://icons.duckduckgo.com/ip3/ashutoshjhaortho.com.ico",
     "slug": "ashutosh-jha-ortho",
-    "status": "up",
-    "uptime": "88.13%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "92.62%",
-    "uptimeMonth": "88.13%",
-    "uptimeYear": "88.13%",
+    "status": "down",
+    "uptime": "88.37%",
+    "uptimeDay": "96.56%",
+    "uptimeWeek": "92.13%",
+    "uptimeMonth": "88.37%",
+    "uptimeYear": "88.37%",
     "time": 1473,
     "timeDay": 1475,
     "timeWeek": 1448,
@@ -79,7 +81,8 @@
       "2026-12-20": 652,
       "2026-12-21": 644,
       "2026-12-23": 462,
-      "2026-12-25": 282
+      "2026-12-25": 282,
+      "2026-12-29": 49
     }
   },
   {
@@ -87,12 +90,12 @@
     "url": "https://www.swastiboneandwomenclinic.com",
     "icon": "https://icons.duckduckgo.com/ip3/www.swastiboneandwomenclinic.com.ico",
     "slug": "swasti-clinic",
-    "status": "up",
-    "uptime": "88.32%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "92.71%",
-    "uptimeMonth": "88.32%",
-    "uptimeYear": "88.32%",
+    "status": "down",
+    "uptime": "88.57%",
+    "uptimeDay": "96.90%",
+    "uptimeWeek": "92.27%",
+    "uptimeMonth": "88.57%",
+    "uptimeYear": "88.57%",
     "time": 1025,
     "timeDay": 1055,
     "timeWeek": 1050,
@@ -106,7 +109,8 @@
       "2026-12-20": 643,
       "2026-12-21": 639,
       "2026-12-23": 458,
-      "2026-12-25": 277
+      "2026-12-25": 277,
+      "2026-12-29": 45
     }
   },
   {
@@ -114,12 +118,12 @@
     "url": "https://kinesisphysiocare.in",
     "icon": "https://icons.duckduckgo.com/ip3/kinesisphysiocare.in.ico",
     "slug": "kinesis-physio",
-    "status": "up",
-    "uptime": "88.50%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "92.81%",
-    "uptimeMonth": "88.50%",
-    "uptimeYear": "88.50%",
+    "status": "down",
+    "uptime": "88.76%",
+    "uptimeDay": "97.24%",
+    "uptimeWeek": "92.42%",
+    "uptimeMonth": "88.76%",
+    "uptimeYear": "88.76%",
     "time": 1150,
     "timeDay": 1196,
     "timeWeek": 1170,
@@ -133,7 +137,8 @@
       "2026-12-20": 633,
       "2026-12-21": 634,
       "2026-12-23": 453,
-      "2026-12-25": 272
+      "2026-12-25": 272,
+      "2026-12-29": 40
     }
   },
   {
@@ -142,18 +147,18 @@
     "icon": "https://icons.duckduckgo.com/ip3/www.reliefphysiotherapy.space.ico",
     "slug": "relief-physio",
     "status": "down",
-    "uptime": "78.27%",
+    "uptime": "75.65%",
     "uptimeDay": "0.00%",
-    "uptimeWeek": "35.03%",
-    "uptimeMonth": "78.27%",
-    "uptimeYear": "78.27%",
+    "uptimeWeek": "24.67%",
+    "uptimeMonth": "75.65%",
+    "uptimeYear": "75.65%",
     "time": 2965,
     "timeDay": 0,
     "timeWeek": 1417,
     "timeMonth": 2965,
     "timeYear": 2965,
     "dailyMinutesDown": {
-      "2026-12-29": 369,
+      "2026-12-29": 1413,
       "2026-12-28": 1440,
       "2026-12-27": 1440,
       "2026-12-26": 1440,
@@ -166,12 +171,12 @@
     "url": "https://www.therakidsnoida.com",
     "icon": "https://icons.duckduckgo.com/ip3/www.therakidsnoida.com.ico",
     "slug": "thera-kids",
-    "status": "up",
-    "uptime": "88.68%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "92.91%",
-    "uptimeMonth": "88.68%",
-    "uptimeYear": "88.68%",
+    "status": "down",
+    "uptime": "88.94%",
+    "uptimeDay": "97.61%",
+    "uptimeWeek": "92.56%",
+    "uptimeMonth": "88.94%",
+    "uptimeYear": "88.94%",
     "time": 691,
     "timeDay": 628,
     "timeWeek": 674,
@@ -185,7 +190,8 @@
       "2026-12-20": 623,
       "2026-12-21": 630,
       "2026-12-23": 448,
-      "2026-12-25": 267
+      "2026-12-25": 267,
+      "2026-12-29": 34
     }
   },
   {
@@ -193,12 +199,12 @@
     "url": "https://krphysiotheraphy.com",
     "icon": "https://icons.duckduckgo.com/ip3/krphysiotheraphy.com.ico",
     "slug": "kr-physio",
-    "status": "up",
-    "uptime": "88.85%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "93.00%",
-    "uptimeMonth": "88.85%",
-    "uptimeYear": "88.85%",
+    "status": "down",
+    "uptime": "89.13%",
+    "uptimeDay": "97.95%",
+    "uptimeWeek": "92.71%",
+    "uptimeMonth": "89.13%",
+    "uptimeYear": "89.13%",
     "time": 944,
     "timeDay": 832,
     "timeWeek": 916,
@@ -212,7 +218,8 @@
       "2026-12-20": 613,
       "2026-12-21": 625,
       "2026-12-23": 443,
-      "2026-12-25": 262
+      "2026-12-25": 262,
+      "2026-12-29": 30
     }
   },
   {
@@ -220,12 +227,12 @@
     "url": "https://shivayra.in",
     "icon": "https://icons.duckduckgo.com/ip3/shivayra.in.ico",
     "slug": "shivayra",
-    "status": "up",
-    "uptime": "89.03%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "93.10%",
-    "uptimeMonth": "89.03%",
-    "uptimeYear": "89.03%",
+    "status": "down",
+    "uptime": "89.32%",
+    "uptimeDay": "98.29%",
+    "uptimeWeek": "92.85%",
+    "uptimeMonth": "89.32%",
+    "uptimeYear": "89.32%",
     "time": 1586,
     "timeDay": 1757,
     "timeWeek": 1596,
@@ -239,7 +246,8 @@
       "2026-12-20": 603,
       "2026-12-21": 620,
       "2026-12-23": 438,
-      "2026-12-25": 257
+      "2026-12-25": 257,
+      "2026-12-29": 25
     }
   },
   {
@@ -247,12 +255,12 @@
     "url": "https://krishirasha.skorainfotech.co.uk",
     "icon": "https://icons.duckduckgo.com/ip3/krishirasha.skorainfotech.co.uk.ico",
     "slug": "krishi-rasha",
-    "status": "up",
-    "uptime": "89.20%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "93.19%",
-    "uptimeMonth": "89.20%",
-    "uptimeYear": "89.20%",
+    "status": "down",
+    "uptime": "89.50%",
+    "uptimeDay": "98.63%",
+    "uptimeWeek": "93.00%",
+    "uptimeMonth": "89.50%",
+    "uptimeYear": "89.50%",
     "time": 1917,
     "timeDay": 1776,
     "timeWeek": 1894,
@@ -266,7 +274,8 @@
       "2026-12-20": 593,
       "2026-12-21": 615,
       "2026-12-23": 434,
-      "2026-12-25": 253
+      "2026-12-25": 253,
+      "2026-12-29": 20
     }
   },
   {
@@ -274,12 +283,12 @@
     "url": "https://oncocureclinic.com",
     "icon": "https://icons.duckduckgo.com/ip3/oncocureclinic.com.ico",
     "slug": "oncocure",
-    "status": "up",
-    "uptime": "89.38%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "93.29%",
-    "uptimeMonth": "89.38%",
-    "uptimeYear": "89.38%",
+    "status": "down",
+    "uptime": "89.69%",
+    "uptimeDay": "98.97%",
+    "uptimeWeek": "93.14%",
+    "uptimeMonth": "89.69%",
+    "uptimeYear": "89.69%",
     "time": 1637,
     "timeDay": 1478,
     "timeWeek": 1604,
@@ -293,7 +302,8 @@
       "2026-12-20": 584,
       "2026-12-21": 610,
       "2026-12-23": 429,
-      "2026-12-25": 248
+      "2026-12-25": 248,
+      "2026-12-29": 15
     }
   },
   {
@@ -301,12 +311,12 @@
     "url": "https://wellnessphysiotherapy.in",
     "icon": "https://icons.duckduckgo.com/ip3/wellnessphysiotherapy.in.ico",
     "slug": "wellness-physio",
-    "status": "up",
-    "uptime": "89.56%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "93.38%",
-    "uptimeMonth": "89.56%",
-    "uptimeYear": "89.56%",
+    "status": "down",
+    "uptime": "89.87%",
+    "uptimeDay": "99.31%",
+    "uptimeWeek": "93.29%",
+    "uptimeMonth": "89.87%",
+    "uptimeYear": "89.87%",
     "time": 1180,
     "timeDay": 1209,
     "timeWeek": 1148,
@@ -320,7 +330,8 @@
       "2026-12-20": 574,
       "2026-12-21": 605,
       "2026-12-23": 424,
-      "2026-12-25": 243
+      "2026-12-25": 243,
+      "2026-12-29": 10
     }
   },
   {
@@ -328,12 +339,12 @@
     "url": "http://dentalcureclinic.skorainfotech.co.uk",
     "icon": "https://icons.duckduckgo.com/ip3/dentalcureclinic.skorainfotech.co.uk.ico",
     "slug": "dental-cure",
-    "status": "up",
-    "uptime": "89.72%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "93.48%",
-    "uptimeMonth": "89.72%",
-    "uptimeYear": "89.72%",
+    "status": "down",
+    "uptime": "90.05%",
+    "uptimeDay": "99.65%",
+    "uptimeWeek": "93.43%",
+    "uptimeMonth": "90.05%",
+    "uptimeYear": "90.05%",
     "time": 544,
     "timeDay": 507,
     "timeWeek": 522,
@@ -347,7 +358,8 @@
       "2026-12-20": 564,
       "2026-12-21": 601,
       "2026-12-23": 419,
-      "2026-12-25": 238
+      "2026-12-25": 238,
+      "2026-12-29": 5
     }
   },
   {
@@ -355,12 +367,12 @@
     "url": "https://noidaorthopedicclinic.com",
     "icon": "https://icons.duckduckgo.com/ip3/noidaorthopedicclinic.com.ico",
     "slug": "noida-ortho",
-    "status": "up",
-    "uptime": "89.91%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "93.58%",
-    "uptimeMonth": "89.91%",
-    "uptimeYear": "89.91%",
+    "status": "down",
+    "uptime": "90.25%",
+    "uptimeDay": "99.98%",
+    "uptimeWeek": "93.57%",
+    "uptimeMonth": "90.25%",
+    "uptimeYear": "90.25%",
     "time": 1383,
     "timeDay": 1456,
     "timeWeek": 1352,
@@ -374,7 +386,8 @@
       "2026-12-20": 554,
       "2026-12-21": 597,
       "2026-12-23": 414,
-      "2026-12-25": 233
+      "2026-12-25": 233,
+      "2026-12-29": 0
     }
   }
 ]
